@@ -165,3 +165,7 @@ row.accent-icon image:first-child, row.accent-icon image.row-tile { color: var(-
 row.warning-icon image:first-child, row.warning-icon image.row-tile { color: var(--ctrl-warning); }
 row.critical-title image:first-child, row.critical-title image.row-tile { color: var(--error-color); }
 textview.ctrl-text, textview.ctrl-text text { background: var(--card-bg-color); }
+/* No blur (Reduce transparency, cairo, slow frames): the solid bar tone (blurbar.rs). */
+.ctrl-tabbar.solid { background: var(--ctrl-highest); }
+/* What the tab bar blurs has the window's own background, so the page never shows through sharp. */
+.blur-source { background: var(--window-bg-color); }

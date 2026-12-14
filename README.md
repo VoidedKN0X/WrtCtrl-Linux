@@ -82,7 +82,7 @@ Everything WrtCtrl for Android does, on a Linux phone:
 - **Ctrl Tonal look**, as in WrtCtrl 1.14 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with icons in small tiles, the WAN download speed in a glowing ring on Overview, and the
-  floating pill tab bar (see-through in the bar tone; the selected tab on a soft accent block with its
+  floating pill tab bar (see-through in the bar tone over a blur of what scrolls under it; the selected tab on a soft accent block with its
   name). System, Light, Dark and Pure black themes; **Colour from wallpaper** (on by default) takes the
   tones from the phone's accent colour, otherwise from WrtCtrl's violet; **Reduce transparency** makes the
   tab bar solid. Switches and tabs tick through feedbackd. The system fonts only. A tablet layout, and
@@ -370,7 +370,7 @@ For checking screens on a device: `WRTCTRL_TAB=clients`, `WRTCTRL_PAGE=you|setti
 `WRTCTRL_TEST_LOOPBACK=1`, which refuses every connection that isn't to 127.0.0.x, so tests against a
 local mock of the ubus API can never reach a real router, and `WRTCTRL_TEST=1`, which runs WrtCtrl under
 its own app id (`com.vknxworks.WrtCtrl.Test`) with its own keyring items, so a test instance never talks
-to a running WrtCtrl.
+to a running WrtCtrl. `WRTCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<px>` changes its radius (15 by default).
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <WrtCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
@@ -392,8 +392,7 @@ app shortcuts menu (the desktop file's actions take their place), and the Androi
 (secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
 subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers apps no wallpaper colours
 (Material You), so WrtCtrl works its tones out from the accent colour chosen in the phone's settings
-(libadwaita's system accent) the same way Android does from its own colour. **The tab bar's blur**: GTK
-can't blur what scrolls under a widget, so the bar is see-through in the bar tone without the blur.
+(libadwaita's system accent) the same way Android does from its own colour.
 **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the light and
 dark tile with the theme, and Phosh has no themed (monochrome) icons. **The ring's glow** is drawn as soft
 wide strokes, as GTK has no blur for drawn shapes.
