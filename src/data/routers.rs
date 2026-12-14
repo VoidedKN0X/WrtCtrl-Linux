@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Saved OpenWrt routers (Router.kt, RouterStore.kt, CleartextPolicy.kt). The list is a JSON file in
+//! ~/.config/wrtctrl. Router settings are plain; every secret (the password and the ubus session) is
+//! AES-GCM encrypted with the credentials key from the keyring, and with the app lock on (and
+//! "Background checks while locked" off) also sealed with the lock's vault key first. While locked,
+//! sealed secrets read as empty.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashSet};
+use std::rc::Rc;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::data::keys::{self, KeyErr};
+use crate::data::{lock, prefs};
+use crate::i18n::t;
+
+/// A saved OpenWrt router (the main router, or a dumb access point). Secrets are never part of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Router {
+    pub id: String,
+    /// What the user calls it; defaults to the router's hostname.
+    pub name: String,
+    /// Base address without a path, e.g. http://192.168.1.1. The ubus API is at <url>/ubus.
+    pub url: String,
+    /// The rpcd login (a dedicated least-privilege user, or root).
+    pub username: String,
+    /// SHA-256 (hex, lower case) of the pinned self-signed certificate; "" when trusted normally.
+    pub cert_pin: String,
+    /// Hide and refuse every action that changes something on this router.
+    pub read_only: bool,
+    /// The router's hostname (system.board), typed to confirm a reboot.
+    pub hostname: String,
+    /// Last seen board model, e.g. "GL.iNet GL-MT6000".
+    pub model: String,
+    /// Last seen OpenWrt release, e.g. "24.10.2".
+    pub open_wrt_version: String,
+}
+
+impl Router {
+    pub fn host(&self) -> String {
+        url::Url::parse(&self.url).ok().and_then(|u| u.host_str().map(|h| h.trim_matches(|c| c == '[' || c == ']').to_string())).unwrap_or_else(|| self.url.clone())
+    }
+    /// Plain HTTP: the login and everything else travel unencrypted.
+    pub fn is_plain_http(&self) -> bool {
+        self.url.to_lowercase().starts_with("http://")
+    }
+    /// First letter shown in the profile picture.
+    pub fn initial(&self) -> String {
+        self.display_name().chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
+    }
+    pub fn display_name(&self) -> String {
+        if self.name.trim().is_empty() { self.host() } else { self.name.clone() }
+    }
+}
+
+/// Secrets for one router, held in memory only while needed.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Secrets {
+    pub password: String,
+    /// The ubus_rpc_session ID from session.login.
+    pub session: String,
+    /// When the session was issued (Unix ms).
+    pub session_issued_at: i64,
+    /// The session timeout rpcd reported, in seconds.
+    pub session_timeout: i64,
+}
+
+impl std::fmt::Debug for Secrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secrets(redacted)")
+    }
+}
+
+pub mod address {
+    /// What the user typed → a base URL (RouterAddress.normalize). No scheme means http:// on port 80,
+    /// because OpenWrt's web server serves LuCI and /ubus over plain HTTP unless HTTPS was set up (the
+    /// app still asks before the first unencrypted connection). An explicit https:// address without a
+    /// port uses 443. Paths are dropped. None for anything that isn't a usable address.
+    pub fn normalize(input: &str) -> Option<String> {
+        let text = input.trim().trim_end_matches('/');
+        if text.is_empty() {
+            return None;
+        }
+        let lower = text.to_lowercase();
+        let https = lower.starts_with("https://");
+        let has_scheme = https || lower.starts_with("http://");
+        if !has_scheme && text.contains("://") {
+            return None;
+        }
+        let with_scheme = if has_scheme { text.to_string() } else { format!("http://{text}") };
+        let parsed = url::Url::parse(&with_scheme).ok()?;
+        let host = parsed.host_str()?.to_string();
+        if host.is_empty() || host.contains(' ') {
+            return None;
+        }
+        let scheme = if https { "https" } else { "http" };
+        let port = parsed.port().map(|p| format!(":{p}")).unwrap_or_default();
+        Some(format!("{scheme}://{host}{port}"))
+    }
+
+    pub fn is_https(base: &str) -> bool {
+        base.to_lowercase().starts_with("https://")
+    }
+
+    /// "host:port" of a base URL, for the plain-HTTP allow list.
+    pub fn origin(base: &str) -> Option<String> {
+        let u = url::Url::parse(base).ok()?;
+        Some(format!("{}:{}", u.host_str()?.to_lowercase(), u.port_or_known_default()?))
+    }
+}
+
+// ---------------------------------------------------------------- plain HTTP (CleartextPolicy.kt)
+
+/// Origins accepted in the setup screen after the "unencrypted connection" warning, not saved (yet).
+static PENDING_HTTP: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// The user accepted plain HTTP for `base` in the setup screen. No-op for https addresses.
+pub fn allow_http(base: &str) {
+    if address::is_https(base) {
+        return;
+    }
+    if let (Some(o), Ok(mut p)) = (address::origin(base), PENDING_HTTP.lock()) {
+        p.get_or_insert_with(HashSet::new).insert(o);
+    }
+}
+
+/// Forgets what was accepted in the setup screen (saved routers stay allowed).
+pub fn clear_pending_http() {
+    if let Ok(mut p) = PENDING_HTTP.lock() {
+        *p = None;
+    }
+}
+
+/// Whether a request to `base` may go out: HTTPS always, plain HTTP only to a saved http:// router or
+/// one accepted in the setup screen. Checked before every request, from any thread.
+pub fn http_allowed(base: &str) -> bool {
+    if address::is_https(base) {
+        return true;
+    }
+    let Some(o) = address::origin(base) else { return false };
+    if PENDING_HTTP.lock().ok().and_then(|p| p.as_ref().map(|s| s.contains(&o))).unwrap_or(false) {
+        return true;
+    }
+    current().iter().any(|r| r.is_plain_http() && address::origin(&r.url).as_deref() == Some(o.as_str()))
+}
+
+// ---------------------------------------------------------------- storage
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct StoredSecrets {
+    password: String,
+    session: String,
+    session_at: i64,
+    session_timeout: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+struct File {
+    routers: Vec<Router>,
+    secrets: BTreeMap<String, StoredSecrets>,
+}
+
+static FILE_LOCK: Mutex<()> = Mutex::new(());
+/// Routers in read-only mode right now, for the API client on any thread.
+static READ_ONLY: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+fn path() -> std::path::PathBuf {
+    prefs::dir().join("routers.json")
+}
+
+fn read_file() -> File {
+    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn write_file(f: &File) -> anyhow::Result<()> {
+    let p = path();
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(f)?)?;
+    std::fs::rename(&tmp, &p)?;
+    sync_read_only(&f.routers);
+    Ok(())
+}
+
+fn sync_read_only(list: &[Router]) {
+    if let Ok(mut r) = READ_ONLY.lock() {
+        *r = Some(list.iter().filter(|s| s.read_only).map(|s| s.id.clone()).collect());
+    }
+}
+
+/// Whether `id` is in read-only mode now (any thread). Read on every request, so switching read-only
+/// on also stops clients a screen is still holding.
+pub fn is_read_only(id: &str) -> bool {
+    {
+        if let Ok(r) = READ_ONLY.lock() {
+            if let Some(set) = r.as_ref() {
+                return set.contains(id);
+            }
+        }
+    }
+    let f = read_file();
+    sync_read_only(&f.routers);
+    f.routers.iter().any(|s| s.id == id && s.read_only)
+}
+
+/// Whether secrets are sealed with the app lock when saved: lock on, background checks off.
+pub fn seal_policy() -> bool {
+    lock::enabled() && !prefs::read().background_checks
+}
+
+fn enc(plain: &str, seal: bool) -> anyhow::Result<String> {
+    if plain.is_empty() {
+        return Ok(String::new());
+    }
+    let inner = if seal { lock::seal(plain).ok_or_else(|| anyhow::Error::new(Locked))? } else { plain.to_string() };
+    keys::encrypt_secret(&inner)
+}
+
+/// The secret, or an error when the keyring can't open it now. Sealed and locked reads as "".
+fn dec(stored: &str) -> Result<String, KeyErr> {
+    let inner = keys::decrypt_secret(stored)?;
+    Ok(if lock::is_sealed(&inner) { lock::open(&inner).unwrap_or_default() } else { inner })
+}
+
+fn fields(s: &StoredSecrets) -> [&String; 2] {
+    [&s.password, &s.session]
+}
+
+/// Whether every stored secret is already sealed (or not) as `seal` says. Unknown (keyring
+/// unavailable) counts as not, so [reseal] tries and fails without writing anything.
+fn sealed_as(s: &StoredSecrets, seal: bool) -> bool {
+    fields(s).iter().filter(|e| !e.is_empty()).all(|e| keys::decrypt_secret(e).map(|i| lock::is_sealed(&i) == seal).unwrap_or(false))
+}
+
+fn has_sealed(f: &File) -> bool {
+    f.secrets.values().any(|s| fields(s).iter().any(|e| !e.is_empty() && keys::decrypt_secret(e).map(|i| lock::is_sealed(&i)).unwrap_or(false)))
+}
+
+fn encode_secrets(s: &Secrets, seal: bool) -> anyhow::Result<StoredSecrets> {
+    Ok(StoredSecrets { password: enc(&s.password, seal)?, session: enc(&s.session, seal)?, session_at: s.session_issued_at, session_timeout: s.session_timeout })
+}
+
+/// Saving was refused because the logins are sealed and WrtCtrl is locked.
+#[derive(Debug)]
+pub struct Locked;
+impl std::fmt::Display for Locked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(t("WrtCtrl is locked. Unlock it and try again."))
+    }
+}
+impl std::error::Error for Locked {}
+
+thread_local! {
+    static LIST: RefCell<Option<Vec<Router>>> = const { RefCell::new(None) };
+    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Reads the stored list directly (any thread).
+pub fn current() -> Vec<Router> {
+    let f = read_file();
+    sync_read_only(&f.routers);
+    f.routers
+}
+
+/// Every saved router, in the order they were added (main thread, cached).
+pub fn all() -> Vec<Router> {
+    if let Some(l) = LIST.try_with(|l| l.borrow().clone()).ok().flatten() {
+        return l;
+    }
+    let l = current();
+    let _ = LIST.try_with(|c| c.replace(Some(l.clone())));
+    l
+}
+
+pub fn by_id(id: &str) -> Option<Router> {
+    all().into_iter().find(|s| s.id == id)
+}
+
+/// The decrypted secrets of `id` (any thread). Empty fields while sealed and locked; an error when
+/// the keyring can't open them right now.
+pub fn secrets(id: &str) -> Result<Secrets, KeyErr> {
+    let f = read_file();
+    let Some(s) = f.secrets.get(id) else { return Ok(Secrets::default()) };
+    Ok(Secrets { password: dec(&s.password)?, session: dec(&s.session)?, session_issued_at: s.session_at, session_timeout: s.session_timeout })
+}
+
+/// Whether any saved login is sealed with the app lock (so it can't be read while locked).
+pub fn any_sealed() -> bool {
+    has_sealed(&read_file())
+}
+
+/// Reads the routers again and tells every screen.
+pub fn reload() {
+    let l = current();
+    let _ = LIST.try_with(|c| c.replace(Some(l)));
+    notify();
+}
+
+fn notify() {
+    let list: Vec<_> = WATCHERS
+        .try_with(|w| {
+            let mut w = w.borrow_mut();
+            w.retain(|(r, _)| r.upgrade().is_some());
+            w.iter().map(|(_, f)| f.clone()).collect()
+        })
+        .unwrap_or_default();
+    for f in list {
+        f();
+    }
+}
+
+/// Calls `f` whenever the router list changes, while `owner` is alive.
+pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static) {
+    use gtk::prelude::*;
+    let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
+    WATCHERS.with(|w| w.borrow_mut().push((weak, Rc::new(f))));
+}
+
+fn after_change() {
+    crate::api::forget_clients();
+    if gtk::glib::MainContext::default().is_owner() {
+        reload();
+    }
+}
+
+/// Adds `router` (a new id when empty) or replaces the one with the same id, with its secrets. Returns it.
+pub fn add(mut router: Router, secrets: &Secrets) -> anyhow::Result<Router> {
+    if router.id.is_empty() {
+        router.id = uuid::Uuid::new_v4().to_string();
+    }
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        let seal = seal_policy();
+        if seal && !lock::is_open() {
+            return Err(Locked.into());
+        }
+        f.secrets.insert(router.id.clone(), encode_secrets(secrets, seal)?);
+        match f.routers.iter().position(|s| s.id == router.id) {
+            Some(i) => f.routers[i] = router.clone(),
+            None => f.routers.push(router.clone()),
+        }
+        write_file(&f)?;
+    }
+    after_change();
+    Ok(router)
+}
+
+/// Adds routers from a settings file, without a password or a trusted certificate.
+pub fn add_without_secrets(list: Vec<Router>) -> anyhow::Result<usize> {
+    let n = list.len();
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        for mut r in list {
+            if r.id.is_empty() {
+                r.id = uuid::Uuid::new_v4().to_string();
+            }
+            f.routers.push(r);
+        }
+        write_file(&f)?;
+    }
+    after_change();
+    Ok(n)
+}
+
+/// Changes one router's settings (not its secrets).
+pub fn update(id: &str, change: impl FnOnce(&mut Router)) -> anyhow::Result<()> {
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        let Some(s) = f.routers.iter_mut().find(|s| s.id == id) else { return Ok(()) };
+        let before = s.clone();
+        change(s);
+        if *s == before {
+            return Ok(());
+        }
+        write_file(&f)?;
+    }
+    after_change();
+    Ok(())
+}
+
+/// Saves new secrets for `id` (signing in again). Any thread. While locked with sealing on, nothing is
+/// written (what's stored stays).
+pub fn save_secrets(id: &str, s: &Secrets) {
+    let _g = FILE_LOCK.lock();
+    let mut f = read_file();
+    if !f.routers.iter().any(|x| x.id == id) {
+        return;
+    }
+    let seal = seal_policy();
+    if seal && !lock::is_open() {
+        return;
+    }
+    if let Ok(st) = encode_secrets(s, seal) {
+        f.secrets.insert(id.to_string(), st);
+        let _ = write_file(&f);
+    }
+}
+
+/// Removes a router and everything WrtCtrl keeps about it on the phone (AppContainer.removeRouter).
+pub fn remove(id: &str) -> anyhow::Result<()> {
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        f.routers.retain(|s| s.id != id);
+        f.secrets.remove(id);
+        write_file(&f)?;
+    }
+    crate::data::sealed::forget_router(id);
+    crate::data::notes::forget(id);
+    crate::notify::cancel_router(id);
+    prefs::update(|p| {
+        if p.active_router == id {
+            p.active_router.clear();
+        }
+    });
+    after_change();
+    Ok(())
+}
+
+/// Stores every router's secrets again, sealed with the app lock or not, as [seal_policy] says. Only
+/// while unlocked (or nothing is sealed), so every secret can be read first.
+pub fn reseal_all() -> anyhow::Result<()> {
+    reseal(seal_policy())
+}
+
+/// Like [reseal_all] but never sealing (turning the lock off).
+pub fn unseal_all() -> anyhow::Result<()> {
+    reseal(false)
+}
+
+fn reseal(seal: bool) -> anyhow::Result<()> {
+    let _g = FILE_LOCK.lock();
+    let mut f = read_file();
+    if lock::enabled() && !lock::is_open() && has_sealed(&f) {
+        return Err(Locked.into());
+    }
+    let ids: Vec<String> = f.secrets.keys().cloned().collect();
+    let mut changed = false;
+    for id in ids {
+        let st = f.secrets[&id].clone();
+        if sealed_as(&st, seal) {
+            continue;
+        }
+        // A secret the keyring can't open now is never rewritten (it would be lost): stop here.
+        let plain = Secrets {
+            password: dec(&st.password).map_err(|_| anyhow::anyhow!("{}", t("Couldn't open the keyring to keep your router logins safe.")))?,
+            session: dec(&st.session).map_err(|_| anyhow::anyhow!("{}", t("Couldn't open the keyring to keep your router logins safe.")))?,
+            session_issued_at: st.session_at,
+            session_timeout: st.session_timeout,
+        };
+        f.secrets.insert(id, encode_secrets(&plain, seal)?);
+        changed = true;
+    }
+    if changed {
+        write_file(&f)?;
+    }
+    crate::api::forget_clients();
+    Ok(())
+}
+
+/// Removes every router and its secrets ("Forgot PIN?").
+pub fn remove_all() {
+    let ids: Vec<String> = read_file().routers.into_iter().map(|r| r.id).collect();
+    {
+        let _g = FILE_LOCK.lock();
+        let _ = std::fs::remove_file(path());
+        sync_read_only(&[]);
+    }
+    for id in ids {
+        crate::data::sealed::forget_router(&id);
+        crate::data::notes::forget(&id);
+    }
+    prefs::update(|p| p.active_router.clear());
+    after_change();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::address::{normalize, origin};
+
+    #[test]
+    fn addresses() {
+        assert_eq!(normalize("192.168.1.1").as_deref(), Some("http://192.168.1.1"));
+        assert_eq!(normalize("router.lan:8080").as_deref(), Some("http://router.lan:8080"));
+        assert_eq!(normalize("https://router.lan/").as_deref(), Some("https://router.lan"));
+        assert_eq!(normalize("https://router.lan:8443/cgi-bin/luci").as_deref(), Some("https://router.lan:8443"));
+        assert_eq!(normalize("HTTP://Router.lan").as_deref(), Some("http://router.lan"));
+        assert_eq!(normalize("http://router.lan:80").as_deref(), Some("http://router.lan"));
+        assert_eq!(normalize("[fd00::1]").as_deref(), Some("http://[fd00::1]"));
+        assert_eq!(normalize("ftp://x"), None);
+        assert_eq!(normalize(""), None);
+        assert_eq!(origin("http://router.lan").as_deref(), Some("router.lan:80"));
+        assert_eq!(origin("https://router.lan").as_deref(), Some("router.lan:443"));
+    }
+}

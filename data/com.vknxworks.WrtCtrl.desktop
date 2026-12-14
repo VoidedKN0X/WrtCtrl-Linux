@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=WrtCtrl
+GenericName=OpenWrt router manager
+Comment=Manage your OpenWrt router: clients, Wi-Fi, DHCP, port forwards and more
+Exec=wrtctrl
+Icon=com.vknxworks.WrtCtrl
+Terminal=false
+Categories=System;Network;Monitor;GTK;
+Keywords=OpenWrt;router;Wi-Fi;WiFi;DHCP;LuCI;ubus;network;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=clients;guest;reboot;
+
+[Desktop Action clients]
+Name=Clients
+Exec=wrtctrl --open clients
+
+[Desktop Action guest]
+Name=Guest Wi-Fi
+Exec=wrtctrl --open network
+
+[Desktop Action reboot]
+Name=Reboot
+Exec=wrtctrl --open reboot
