@@ -32,6 +32,10 @@ fn main() -> gtk::glib::ExitCode {
     gio::resources_register_include!("wrtctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
+        // Icons ship inside the binary, so the phone's icon theme needn't have them.
+        if let Some(d) = gtk::gdk::Display::default() {
+            gtk::IconTheme::for_display(&d).add_resource_path("/com/vknxworks/WrtCtrl/icons");
+        }
         let p = data::prefs::load();
         // The vendor list is unpacked once, in the background, before the Clients tab needs it.
         std::thread::spawn(data::oui::warm);

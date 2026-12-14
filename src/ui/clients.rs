@@ -577,7 +577,7 @@ fn actions(win: &Window, c: &NetClient, optional: &[OptionalPackage], this_phone
     if let Link::Wifi { ifname, .. } = &c.link {
         let can = !read_only && acl.can_call(&format!("hostapd.{ifname}"), "del_client");
         let (w, ifname, mac, lbl) = (win.clone(), ifname.clone(), c.mac.clone(), label.clone());
-        let r = widgets::button_row(t("Disconnect from Wi-Fi"), Some(t("It can rejoin after a minute")), Some("network-wireless-disconnected-symbolic"), move || {
+        let r = widgets::button_row(t("Disconnect from Wi-Fi"), Some(t("It can rejoin after a minute")), Some("network-wireless-offline-symbolic"), move || {
             let (w2, ifname, mac, lbl) = (w.clone(), ifname.clone(), mac.clone(), lbl.clone());
             widgets::confirm(&w, t("Disconnect from Wi-Fi"), Some(&f("{a0} is disconnected from Wi-Fi and can’t rejoin for one minute. Its settings don’t change.", &[("a0", &lbl)])), t("Disconnect"), true, move || {
                 let (w3, ifname, mac, lbl) = (w2.clone(), ifname.clone(), mac.clone(), lbl.clone());

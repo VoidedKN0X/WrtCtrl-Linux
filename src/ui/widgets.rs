@@ -127,6 +127,8 @@ pub fn value_row(title: &str, value: &str) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).build();
     let v = gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).selectable(true).css_classes(["dim-label"]).build();
     v.set_max_width_chars(28);
+    // Short values stay on one line: a wrapping label would otherwise be squeezed to one character a line.
+    v.set_width_chars(value.chars().count().min(12) as i32);
     r.add_suffix(&v);
     r
 }
