@@ -308,6 +308,11 @@ pub fn lock_screen(win: &Window) {
     if SHOWN.with(|s| s.replace(true)) {
         return;
     }
+    // Locked again while the last lock screen is still leaving: show that one again.
+    if let Some(old) = win.nav().find_page("lock") {
+        win.nav().pop_to_page(&old);
+        return;
+    }
     let p = pad(t("WrtCtrl is locked"));
     let normal: Rc<dyn Fn() -> String> = Rc::new(|| {
         if lock::biometric_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.").into() } else { t("Enter your PIN").into() }
