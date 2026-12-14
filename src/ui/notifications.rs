@@ -37,8 +37,8 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
     }
     let s = prefs::load();
     let intro = widgets::text(t("WrtCtrl checks your routers in the background and tells you when something happens. The router can also push through ntfy, so you hear about it at once."), &["muted"]);
-    intro.set_margin_start(18);
-    intro.set_margin_end(18);
+    intro.set_margin_start(20);
+    intro.set_margin_end(20);
     intro.set_margin_top(8);
     body.append(&intro);
 
@@ -91,8 +91,8 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
     }
     let note_row = |text: &str| {
         let l = widgets::text(text, &["muted"]);
-        l.set_margin_start(12);
-        l.set_margin_end(12);
+        l.set_margin_start(20);
+        l.set_margin_end(20);
         l.set_margin_top(10);
         l.set_margin_bottom(10);
         gtk::ListBoxRow::builder().child(&l).activatable(false).build()

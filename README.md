@@ -79,8 +79,15 @@ Everything WrtCtrl for Android does, on a Linux phone:
   lock** with its own PIN (600,000 rounds of PBKDF2), fingerprint unlock through fprintd, a wait after
   wrong PINs that survives restarts, "lock again" timing, **Confirm changes** before anything changes
   a router, **Background checks while locked**, and "Forgot PIN?".
-- System, Light, Dark and Pure black themes, colour from the system accent, reduce transparency, a
-  tablet layout, and English, Dutch, French and German following the phone's language.
+- **Ctrl Tonal look**, as in WrtCtrl 1.14 for Android: every screen built from deep tones of one colour
+  family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
+  the background with icons in small tiles, the WAN download speed in a glowing ring on Overview, and the
+  floating pill tab bar (see-through in the bar tone; the selected tab on a soft accent block with its
+  name). System, Light, Dark and Pure black themes; **Colour from wallpaper** (on by default) takes the
+  tones from the phone's accent colour, otherwise from WrtCtrl's violet; **Reduce transparency** makes the
+  tab bar solid. Switches and tabs tick through feedbackd. The system fonts only. A tablet layout, and
+  English, Dutch, French and German following the phone's language.
+- **A hidden easter egg** on the Wi-Fi screen.
 
 ## Recommended router setup
 
@@ -361,7 +368,9 @@ cargo build && cargo test                        # quick check on a computer
 For checking screens on a device: `WRTCTRL_TAB=clients`, `WRTCTRL_PAGE=you|settings|client/<mac>|wifi|…`,
 `WRTCTRL_TEST_SETUP=address,username,password`, `WRTCTRL_TEST_PIN=<pin>` (types the PIN on the pad), and
 `WRTCTRL_TEST_LOOPBACK=1`, which refuses every connection that isn't to 127.0.0.x, so tests against a
-local mock of the ubus API can never reach a real router.
+local mock of the ubus API can never reach a real router, and `WRTCTRL_TEST=1`, which runs WrtCtrl under
+its own app id (`com.vknxworks.WrtCtrl.Test`) with its own keyring items, so a test instance never talks
+to a running WrtCtrl.
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <WrtCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
@@ -381,4 +390,10 @@ notification text on the lock screen (that's Phosh's own setting), confirming "F
 phone's screen lock (no such prompt for apps; with a fingerprint enrolled it asks for that), Android's
 app shortcuts menu (the desktop file's actions take their place), and the Android Keystore/StrongBox
 (secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
-subscribes to your ntfy server itself.
+subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers apps no wallpaper colours
+(Material You), so WrtCtrl works its tones out from the accent colour chosen in the phone's settings
+(libadwaita's system accent) the same way Android does from its own colour. **The tab bar's blur**: GTK
+can't blur what scrolls under a widget, so the bar is see-through in the bar tone without the blur.
+**The app icon** is the Android one on its dark tile: a desktop icon can't switch between the light and
+dark tile with the theme, and Phosh has no themed (monochrome) icons. **The ring's glow** is drawn as soft
+wide strokes, as GTK has no blur for drawn shapes.

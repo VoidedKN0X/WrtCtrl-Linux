@@ -110,7 +110,7 @@ pub fn current(created_at: String) -> SettingsBackup {
         created_at: Some(created_at),
         settings: BackupSettings {
             theme: Some(theme_to_file(&p.theme).into()),
-            dynamic_color: Some(p.system_accent),
+            dynamic_color: Some(p.wallpaper_colour),
             hide_screenshots: Some(p.hide_screenshots),
             hide_recents: Some(p.hide_recents),
             overlay_warn_percent: Some(p.overlay_warn_percent),
@@ -187,7 +187,7 @@ pub fn apply(b: &SettingsBackup, add: &[BackupRouter]) -> anyhow::Result<usize> 
             p.theme = t.into();
         }
         if let Some(d) = s.dynamic_color {
-            p.system_accent = d;
+            p.wallpaper_colour = d;
         }
         p.hide_screenshots = keep_hidden(p.hide_screenshots, s.hide_screenshots);
         p.hide_recents = keep_hidden(p.hide_recents, s.hide_recents);

@@ -132,8 +132,8 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
 
     let intro = gtk::Box::new(gtk::Orientation::Vertical, 10);
     if first {
-        intro.set_margin_start(22);
-        intro.set_margin_end(22);
+        intro.set_margin_start(20);
+        intro.set_margin_end(20);
         intro.set_margin_top(12);
         let icon = gtk::Image::builder().icon_name("network-wireless-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Start).build();
         icon.set_size_request(72, 72);
@@ -167,18 +167,18 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
     login.add(&password);
     form_box.append(&login.root);
     let pw_note = widgets::text(t("Type the password again: it's only reused for the same address and username."), &["dim-label", "caption"]);
-    pw_note.set_margin_start(22);
-    pw_note.set_margin_end(22);
+    pw_note.set_margin_start(20);
+    pw_note.set_margin_end(20);
     pw_note.set_margin_top(6);
     form_box.append(&pw_note);
 
     let error = widgets::text("", &["error-text"]);
-    error.set_margin_start(22);
-    error.set_margin_end(22);
+    error.set_margin_start(20);
+    error.set_margin_end(20);
     error.set_margin_top(10);
     error.set_visible(false);
     form_box.append(&error);
-    let connect = gtk::Button::builder().label(t("Connect")).css_classes(["cta"]).margin_start(12).margin_end(12).margin_top(16).build();
+    let connect = gtk::Button::builder().label(t("Connect")).css_classes(["cta"]).margin_start(20).margin_end(20).margin_top(16).build();
     form_box.append(&connect);
     let spinner = adw::Spinner::builder().width_request(24).height_request(24).margin_top(10).visible(false).build();
     form_box.append(&spinner);
@@ -376,8 +376,8 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
         result_box.remove(&ch);
     }
     let head = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    head.set_margin_start(22);
-    head.set_margin_end(22);
+    head.set_margin_start(20);
+    head.set_margin_end(20);
     head.set_margin_top(20);
     let icon = gtk::Image::builder().icon_name("network-wireless-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Start).build();
     icon.set_size_request(72, 72);
@@ -409,7 +409,7 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
     result_box.append(&g.root);
     result_box.append(&access_summary(&c.acl));
     let editing = existing.is_some();
-    let save = gtk::Button::builder().label(if editing { t("Save") } else { t("Continue") }).css_classes(["cta"]).margin_start(12).margin_end(12).margin_top(16).build();
+    let save = gtk::Button::builder().label(if editing { t("Save") } else { t("Continue") }).css_classes(["cta"]).margin_start(20).margin_end(20).margin_top(16).build();
     let (win, c) = (win.clone(), Rc::new(c));
     save.connect_clicked(move |b| {
         let mut r = c.router.clone();
@@ -448,7 +448,7 @@ fn trust_dialog(win: &Window, cert: &tls::CertInfo, changed: bool, on_trust: imp
     };
     b.append(&widgets::text(&intro, if changed { &["error-text"] } else { &[] }));
     b.append(&widgets::text(t("Check that this SHA-256 fingerprint matches your router's (on the router, run: openssl x509 -in /etc/uhttpd.crt -noout -fingerprint -sha256):"), &[]));
-    b.append(&gtk::Label::builder().label(tls::pretty(&cert.sha256)).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).xalign(0.0).css_classes(["mono", "ctrl-card", "caption"]).build());
+    b.append(&gtk::Label::builder().label(tls::pretty(&cert.sha256)).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).xalign(0.0).css_classes(["code", "ctrl-card"]).build());
     if !cert.subject.is_empty() {
         b.append(&widgets::text(&f("Issued to: {a0}", &[("a0", &cert.subject)]), &["dim-label", "caption"]));
     }

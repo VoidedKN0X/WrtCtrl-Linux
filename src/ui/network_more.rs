@@ -224,8 +224,8 @@ pub fn open_diagnostics(win: &Window) {
     let foot = parts::note(t("Sends five pings from the router. Takes up to ten seconds."));
     let running = Rc::new(Cell::new(false));
     let run_btn = widgets::cta(t("Run"), Some("media-playback-start-symbolic"), |_| {});
-    run_btn.set_margin_start(12);
-    run_btn.set_margin_end(12);
+    run_btn.set_margin_start(20);
+    run_btn.set_margin_end(20);
     run_btn.set_margin_top(8);
     run_btn.set_margin_bottom(8);
     let run: Rc<dyn Fn()> = {

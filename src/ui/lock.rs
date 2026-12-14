@@ -192,7 +192,7 @@ impl Pad {
         // A short buzz through feedbackd, as Android's haptic feedback.
         if let Ok(p) = gio::DBusProxy::for_bus_sync(gio::BusType::Session, gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES, None, "org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", gio::Cancellable::NONE) {
             let hints = glib::VariantDict::new(None).end();
-            p.call("TriggerFeedback", Some(&(crate::APP_ID, "button-pressed", hints, -1i32).to_variant()), gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
+            p.call("TriggerFeedback", Some(&(crate::app_id(), "button-pressed", hints, -1i32).to_variant()), gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
         }
     }
     /// Wires the digit keys: `changed` after every change.

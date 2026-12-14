@@ -20,6 +20,13 @@ static BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 pub const APP_ID: &str = "com.vknxworks.WrtCtrl";
 
+/// The app id in use: with WRTCTRL_TEST=1 a test instance gets its own (com.vknxworks.WrtCtrl.Test),
+/// so it never talks to a running WrtCtrl over D-Bus and keeps its own keyring items.
+pub fn app_id() -> &'static str {
+    static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    ID.get_or_init(|| if std::env::var("WRTCTRL_TEST").is_ok_and(|v| v == "1") { "com.vknxworks.WrtCtrl.Test" } else { APP_ID })
+}
+
 /// Debug output with WRTCTRL_DEBUG set (never anything secret).
 pub fn debug(msg: &str) {
     if std::env::var_os("WRTCTRL_DEBUG").is_some() {
@@ -30,7 +37,7 @@ pub fn debug(msg: &str) {
 fn main() -> gtk::glib::ExitCode {
     let _ = rt::rt();
     gio::resources_register_include!("wrtctrl.gresource").expect("bundled resources");
-    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         // Icons ship inside the binary, so the phone's icon theme needn't have them.
         if let Some(d) = gtk::gdk::Display::default() {
@@ -39,8 +46,7 @@ fn main() -> gtk::glib::ExitCode {
         let p = data::prefs::load();
         // The vendor list is unpacked once, in the background, before the Clients tab needs it.
         std::thread::spawn(data::oui::warm);
-        theme::init("/com/vknxworks/WrtCtrl", &p.theme);
-        theme::set_options(p.system_accent, p.reduce_transparency);
+        theme::init("/com/vknxworks/WrtCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());

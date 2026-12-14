@@ -301,8 +301,8 @@ fn fill_header(head: &gtk::Box) {
     let access = session::access();
     let online = ONLINE.with(|o| o.get()) && access.error.is_none();
     let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    b.set_margin_start(22);
-    b.set_margin_end(22);
+    b.set_margin_start(20);
+    b.set_margin_end(20);
     b.set_margin_top(8);
     b.set_margin_bottom(8);
     let state = if online { t("Online") } else { t("Offline") };
@@ -344,8 +344,8 @@ fn show(win: &Window, body: &gtk::Box, s: &Snapshot) {
 /// The WAN download speed in a ring, lit for its share of the fastest moment shown, and the graph.
 fn throughput(points: &[RatePoint], w: Option<&NetInterface>) -> gtk::Box {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    col.set_margin_start(12);
-    col.set_margin_end(12);
+    col.set_margin_start(20);
+    col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(6);
     let last = points.last().copied();
@@ -354,43 +354,40 @@ fn throughput(points: &[RatePoint], w: Option<&NetInterface>) -> gtk::Box {
         Some(l) if peak > 0.0 => l.down / peak,
         _ => 0.0,
     };
-    let hero = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    hero.add_css_class("ctrl-card");
-    let ring = gtk::DrawingArea::builder().content_width(96).content_height(96).valign(gtk::Align::Center).build();
-    ring.set_draw_func(move |_, cr, w, h| {
-        let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
-        let r = cx.min(cy) - 8.0;
-        let m = crate::theme::muted();
-        cr.set_line_width(10.0);
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
-        cr.set_source_rgba(m.red() as f64, m.green() as f64, m.blue() as f64, 0.25);
-        cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
-        let _ = cr.stroke();
-        if fraction > 0.0 {
-            let a = crate::theme::accent_text();
-            cr.set_source_rgba(a.red() as f64, a.green() as f64, a.blue() as f64, 1.0);
-            let start = -std::f64::consts::FRAC_PI_2;
-            cr.arc(cx, cy, r, start, start + std::f64::consts::TAU * fraction.clamp(0.0, 1.0));
-            let _ = cr.stroke();
-        }
-    });
-    hero.append(&ring);
-    let texts = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    texts.set_valign(gtk::Align::Center);
-    texts.set_hexpand(true);
-    texts.append(&widgets::label(t("rate|Down")));
-    // The value big and its unit small, as the Android ring hero shows them.
+    // PulseRingHero: the download speed big inside one glowing ring, "Up …" and the interface under it.
+    let hero = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    hero.add_css_class("ring-hero");
     let down = last.map(|l| fmt::rate(l.down)).unwrap_or_else(|| "—".into());
     let (value, unit) = down.rsplit_once(' ').map(|(v, u)| (v.to_string(), u.to_string())).unwrap_or((down.clone(), String::new()));
-    let vrow = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    vrow.append(&gtk::Label::builder().label(&value).xalign(0.0).css_classes(["big-number"]).build());
-    vrow.append(&gtk::Label::builder().label(&unit).xalign(0.0).valign(gtk::Align::Baseline).css_classes(["title-4", "muted"]).build());
-    texts.append(&vrow);
+    let inside = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    inside.set_halign(gtk::Align::Center);
+    inside.set_valign(gtk::Align::Center);
+    let vrow = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    vrow.set_halign(gtk::Align::Center);
+    let big = gtk::Label::builder().label(&value).css_classes(["ring-number"]).build();
+    // The number shrinks to fit inside the ring when it is long (TextAutoSize, 26 to 56 in steps of 2):
+    // about 164 wide inside the stroke, less what the unit takes.
+    let unit_w = if unit.is_empty() { 0.0 } else { unit.chars().count() as f64 * 14.5 + 6.0 };
+    let fit = (164.0 - unit_w) / (value.chars().count().max(1) as f64 * 0.55);
+    let size = ((fit / 2.0).floor() * 2.0).clamp(26.0, 56.0);
+    let attrs = gtk::pango::AttrList::new();
+    attrs.insert(gtk::pango::AttrSize::new_size_absolute((size * gtk::pango::SCALE as f64) as i32));
+    big.set_attributes(Some(&attrs));
+    vrow.append(&big);
+    if !unit.is_empty() {
+        vrow.append(&gtk::Label::builder().label(format!(" {unit}")).valign(gtk::Align::End).css_classes(["ring-unit"]).build());
+    }
+    inside.append(&vrow);
+    inside.append(&gtk::Label::builder().label(t("rate|Down")).justify(gtk::Justification::Center).wrap(true).max_width_chars(14).css_classes(["ring-label"]).build());
+    let o = gtk::Overlay::new();
+    o.set_child(Some(&ring(fraction)));
+    o.add_overlay(&inside);
+    o.set_halign(gtk::Align::Center);
+    hero.append(&o);
     let up = last.map(|l| fmt::rate(l.up)).unwrap_or_else(|| "—".into());
-    texts.append(&gtk::Label::builder().label(format!("{} {}", t("rate|Up"), up)).xalign(0.0).css_classes(["mono"]).build());
+    hero.append(&gtk::Label::builder().label(format!("{} {}", t("rate|Up"), up)).justify(gtk::Justification::Center).wrap(true).css_classes(["ring-line"]).build());
     let sub = [Some(t("WAN throughput").to_string()), w.map(|w| w.stats_device()).filter(|d| !d.is_empty())].into_iter().flatten().collect::<Vec<_>>().join(", ");
-    texts.append(&gtk::Label::builder().label(&sub).xalign(0.0).wrap(true).css_classes(["caption", "muted"]).build());
-    hero.append(&texts);
+    hero.append(&gtk::Label::builder().label(&sub).justify(gtk::Justification::Center).wrap(true).css_classes(["muted"]).build());
     col.append(&hero);
     if points.len() >= 2 {
         let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
@@ -404,6 +401,75 @@ fn throughput(points: &[RatePoint], w: Option<&NetInterface>) -> gtk::Box {
         col.append(&card);
     }
     col
+}
+
+thread_local! {
+    /// What the ring showed last, so a new reading moves on from there instead of filling up again.
+    static RING_SHOWN: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// CtrlHeroRing: one ring showing [fraction] in the accent, a sweep from the accent to a lighter tint
+/// and back, over soft wide strokes for a glow. 236 by 236 with an 18 wide stroke, moving to a new
+/// value over 0.9 s.
+fn ring(fraction: f64) -> gtk::DrawingArea {
+    const SIZE: i32 = 236;
+    const STROKE: f64 = 18.0;
+    let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
+    let from = RING_SHOWN.with(|r| r.get());
+    let target = fraction.clamp(0.0, 1.0);
+    RING_SHOWN.with(|r| r.set(target));
+    let shown = std::rc::Rc::new(std::cell::Cell::new(from));
+    let sh = shown.clone();
+    area.set_draw_func(move |_, cr, w, h| {
+        let pal = crate::theme::palette();
+        let size = w.min(h) as f64;
+        let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+        let r = size / 2.0 - (STROKE / 2.0 + 8.0);
+        let set = |c: crate::theme::Rgb, a: f64| cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, a);
+        set(pal.ring_track, 1.0);
+        cr.set_line_width(STROKE);
+        cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
+        let _ = cr.stroke();
+        let sweep = sh.get() * std::f64::consts::TAU;
+        if sweep <= 0.0 {
+            return;
+        }
+        let start = -std::f64::consts::FRAC_PI_2;
+        let light = pal.accent.lerp(crate::theme::Rgb(1.0, 1.0, 1.0), 0.45);
+        // The glow: wide, faint strokes under the ring, in place of Compose's 14dp blur.
+        let glow = if pal.dark { 0.55 } else { 0.35 };
+        cr.set_line_cap(gtk::cairo::LineCap::Round);
+        for (extra, a) in [(26.0, 0.10), (16.0, 0.16), (8.0, 0.24)] {
+            set(pal.accent, glow * a);
+            cr.set_line_width(STROKE + extra);
+            cr.arc(cx, cy, r, start, start + sweep);
+            let _ = cr.stroke();
+        }
+        // Drawn in short pieces so the colour runs along the ring: accent, lighter halfway round, accent.
+        cr.set_line_width(STROKE);
+        let n = ((sweep / std::f64::consts::TAU) * 120.0).ceil().max(1.0) as usize;
+        for i in 0..n {
+            let a0 = start + sweep * i as f64 / n as f64;
+            let a1 = start + sweep * (i + 1) as f64 / n as f64;
+            let pos = ((a0 + a1) / 2.0 - start) / std::f64::consts::TAU;
+            let f = 1.0 - (pos * 2.0 - 1.0).abs();
+            set(pal.accent.lerp(light, f as f32), 1.0);
+            cr.set_line_cap(if i > 0 && i + 1 < n { gtk::cairo::LineCap::Butt } else { gtk::cairo::LineCap::Round });
+            cr.arc(cx, cy, r, a0, a1 + 0.002);
+            let _ = cr.stroke();
+        }
+    });
+    // Moves like the Android ring (tween 900 ms).
+    let a2 = area.clone();
+    let begin = std::time::Instant::now();
+    area.add_tick_callback(move |_, _| {
+        let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
+        let eased = 1.0 - (1.0 - p).powi(3);
+        shown.set(from + (target - from) * eased);
+        a2.queue_draw();
+        if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
+    });
+    area
 }
 
 fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<f64>, warn: Option<u32>) -> gtk::Box {
@@ -430,8 +496,8 @@ fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<
 fn stat_cards(s: &Snapshot, mem_warn: u32, storage_warn: u32) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     row.set_homogeneous(true);
-    row.set_margin_start(12);
-    row.set_margin_end(12);
+    row.set_margin_start(20);
+    row.set_margin_end(20);
     row.set_margin_top(4);
     row.set_margin_bottom(4);
     let pct = |f: f64| format!("{}%", fmt::percent(f));

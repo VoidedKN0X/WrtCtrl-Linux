@@ -19,14 +19,85 @@ pub const BOTTOM_CLEARANCE: i32 = 96;
 
 // ---------------------------------------------------------------- pages
 
-/// A pushed screen: header with back button and title, `content` below (put it in [scroll] yourself
-/// when it should scroll). Returns the page and its header (for actions).
+/// A pushed screen with Android's top bar (ScreenTopBar): a 44 square back button with a thin edge and
+/// the title on the left in the system font, `content` below (put it in [scroll] yourself when it
+/// should scroll). Returns the page and its header (actions go on with pack_end).
 pub fn page(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar) {
-    let header = adw::HeaderBar::new();
+    let header = back_bar(title, "go-previous-symbolic", t("Back"), None);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.set_content(Some(content));
     (adw::NavigationPage::builder().title(if title.is_empty() { "WrtCtrl" } else { title }).child(&tv).build(), header)
+}
+
+/// The top bar of a pushed screen (ScreenTopBar): the square back (or close) button, then the title.
+/// `on_back`: None goes back a page.
+pub fn back_bar(title: &str, icon: &str, tooltip: &str, on_back: Option<Box<dyn Fn()>>) -> adw::HeaderBar {
+    let hb = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+    hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+    let back = gtk::Button::builder().icon_name(icon).tooltip_text(tooltip).css_classes(["square-button"]).valign(gtk::Align::Center).build();
+    match on_back {
+        Some(f) => {
+            back.connect_clicked(move |_| f());
+        }
+        None => back.set_action_name(Some("navigation.pop")),
+    }
+    hb.pack_start(&back);
+    let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).visible(!title.is_empty()).build();
+    tl.set_widget_name("back-title");
+    hb.pack_start(&tl);
+    hb
+}
+
+/// Changes the title of a screen made with [page] (a device's page once its name is known).
+pub fn set_page_title(header: &adw::HeaderBar, title: &str) {
+    // The title label is the header's second start widget; find it by name.
+    fn find(w: &gtk::Widget) -> Option<gtk::Label> {
+        if w.widget_name() == "back-title" {
+            return w.clone().downcast::<gtk::Label>().ok();
+        }
+        let mut c = w.first_child();
+        while let Some(ch) = c {
+            if let Some(l) = find(&ch) {
+                return Some(l);
+            }
+            c = ch.next_sibling();
+        }
+        None
+    }
+    if let Some(l) = find(header.upcast_ref()) {
+        l.set_label(title);
+        l.set_visible(!title.is_empty());
+    }
+}
+
+/// A light tick through feedbackd, like Android's haptic feedback (switches, the tab bar).
+pub fn haptic(event: &'static str) {
+    thread_local! {
+        static FEEDBACK: RefCell<Option<gtk::gio::DBusProxy>> = const { RefCell::new(None) };
+    }
+    let send = move |p: &gtk::gio::DBusProxy| {
+        let hints = glib::VariantDict::new(None).end();
+        p.call("TriggerFeedback", Some(&(crate::app_id(), event, hints, -1i32).to_variant()), gtk::gio::DBusCallFlags::NONE, 1000, gtk::gio::Cancellable::NONE, |_| {});
+    };
+    match FEEDBACK.with(|f| f.borrow().clone()) {
+        Some(p) => send(&p),
+        None => gtk::gio::DBusProxy::for_bus(
+            gtk::gio::BusType::Session,
+            gtk::gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES | gtk::gio::DBusProxyFlags::DO_NOT_CONNECT_SIGNALS,
+            None,
+            "org.sigxcpu.Feedback",
+            "/org/sigxcpu/Feedback",
+            "org.sigxcpu.Feedback",
+            gtk::gio::Cancellable::NONE,
+            move |r| {
+                if let Ok(p) = r {
+                    send(&p);
+                    FEEDBACK.with(|f| f.replace(Some(p)));
+                }
+            },
+        ),
+    }
 }
 
 /// A vertical box in a scrolled, width-clamped column (the usual screen body).
@@ -42,7 +113,7 @@ pub fn column() -> gtk::Box {
     b
 }
 
-/// Mono, upper-case section label in the muted colour.
+/// Upper-case section label in the muted colour (CtrlSectionLabel: the system font, 11, medium).
 pub fn label(text: &str) -> gtk::Label {
     gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
 }
@@ -86,11 +157,17 @@ impl Group {
     }
 }
 
+/// A row's icon in its small rounded tile (RowIcon: 36, corners 12, the raised tone, icon 18).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 fn prefix_icon(row: &adw::ActionRow, icon: Option<&str>) {
     if let Some(i) = icon {
-        let img = gtk::Image::from_icon_name(i);
-        img.add_css_class("dim-label");
-        row.add_prefix(&img);
+        row.add_prefix(&row_tile(i));
     }
 }
 
@@ -108,7 +185,9 @@ pub fn row(title: &str, subtitle: Option<&str>, icon: Option<&str>) -> adw::Acti
 /// A tappable row with a chevron.
 pub fn nav_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, on: impl Fn() + 'static) -> adw::ActionRow {
     let r = row(title, subtitle, icon);
-    r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    let chevron = gtk::Image::from_icon_name("go-next-symbolic");
+    chevron.add_css_class("dim-label");
+    r.add_suffix(&chevron);
     r.set_activatable(true);
     r.connect_activated(move |_| on());
     r
@@ -140,11 +219,13 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, activ
         r.set_subtitle(&glib::markup_escape_text(s));
     }
     if let Some(i) = icon {
-        let img = gtk::Image::from_icon_name(i);
-        img.add_css_class("dim-label");
-        r.add_prefix(&img);
+        r.add_prefix(&row_tile(i));
     }
-    r.connect_active_notify(move |r| on(r.is_active()));
+    r.connect_active_notify(move |r| {
+        // A light tick when flipped, like the system switches (islandToggle).
+        haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        on(r.is_active())
+    });
     r
 }
 
@@ -181,18 +262,16 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
     let d = adw::Dialog::builder().title(title).content_width(420).build();
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     let on = Rc::new(on);
-    let mut group: Option<gtk::CheckButton> = None;
     for (v, l) in options {
         let r = adw::ActionRow::builder().title(glib::markup_escape_text(&l)).activatable(true).build();
-        let check = gtk::CheckButton::new();
-        if let Some(g) = &group {
-            check.set_group(Some(g));
-        } else {
-            group = Some(check.clone());
+        // ChoiceSheet: the selected option in the accent with a check mark at the end.
+        if selected.as_ref() == Some(&v) {
+            r.add_css_class("accent-title");
+            let check = gtk::Image::from_icon_name("object-select-symbolic");
+            check.add_css_class("accent-text");
+            check.update_property(&[gtk::accessible::Property::Label(t("Selected"))]);
+            r.add_suffix(&check);
         }
-        check.set_active(selected.as_ref() == Some(&v));
-        check.set_can_target(false);
-        r.add_prefix(&check);
         let (d, on) = (d.clone(), on.clone());
         r.connect_activated(move |_| {
             d.close();
@@ -210,7 +289,10 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
     body_box.append(&list);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&body_box).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    let hb = adw::HeaderBar::builder().show_title(false).build();
+    tv.add_top_bar(&hb);
+    // ChoiceSheet: the title in titleLarge over the options.
+    body_box.prepend(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).css_classes(["sheet-title"]).build());
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));

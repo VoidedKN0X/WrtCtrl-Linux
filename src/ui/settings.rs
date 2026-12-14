@@ -55,13 +55,13 @@ fn content(win: &Window) -> gtk::Box {
             crate::theme::apply(&v);
         },
     ));
-    g.add(&widgets::switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), None, s.system_accent, |on| {
-        let p = prefs::update(|p| p.system_accent = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
+    g.add(&widgets::switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), None, s.wallpaper_colour, |on| {
+        let p = prefs::update(|p| p.wallpaper_colour = on);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     g.add(&widgets::switch_row(t("Reduce transparency"), Some(t("Solid panels instead of glass, nothing blurred")), None, s.reduce_transparency, |on| {
         let p = prefs::update(|p| p.reduce_transparency = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     body.append(&g.root);
 
@@ -250,7 +250,7 @@ fn run_import(win: &Window, b: &backup::SettingsBackup, add: &[backup::BackupRou
         Ok(n) => {
             let p = prefs::load();
             crate::theme::apply(&p.theme);
-            crate::theme::set_options(p.system_accent, p.reduce_transparency);
+            crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
             crate::notify::apply();
             session::changed();
             win.toast(&if n > 0 { f("Settings imported. Routers added: {a0}. Enter each one’s password under Routers.", &[("a0", &n)]) } else { t("Settings imported").into() });

@@ -46,7 +46,7 @@ static CACHE: Mutex<Option<HashMap<&'static str, [u8; 32]>>> = Mutex::new(None);
 static GETTING: Mutex<()> = Mutex::new(());
 
 fn attrs(kind: &str) -> HashMap<&str, &str> {
-    HashMap::from([("application", crate::APP_ID), ("kind", kind)])
+    HashMap::from([("application", crate::app_id()), ("kind", kind)])
 }
 
 fn label(kind: &str) -> String {

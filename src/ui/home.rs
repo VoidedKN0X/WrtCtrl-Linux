@@ -8,38 +8,96 @@ use crate::data::session;
 use crate::i18n::t;
 use crate::ui::window::Window;
 
-/// The profile picture, top right on every main screen: the active router's first letter.
+/// The profile picture, top right on every main screen (ProfileButton): a 44 rounded square with the
+/// active router's first letter, and a small accent dot while connected.
 pub fn avatar(win: &Window) -> gtk::Widget {
-    let b = gtk::Button::builder().tooltip_text(t("You")).css_classes(["square-button"]).valign(gtk::Align::Center).build();
+    let b = gtk::Button::builder().tooltip_text(t("You")).css_classes(["square-button", "profile-button"]).valign(gtk::Align::Center).build();
+    let dot = gtk::Box::builder().css_classes(["profile-badge"]).halign(gtk::Align::End).valign(gtk::Align::End).can_target(false).visible(false).build();
+    let o = gtk::Overlay::new();
+    o.set_child(Some(&b));
+    o.add_overlay(&dot);
+    o.set_valign(gtk::Align::Center);
     let fill = {
-        let b = b.clone();
-        move || match session::active() {
-            Some(s) => {
-                b.set_icon_name("");
-                b.set_label(&s.initial());
+        let (b, dot) = (b.clone(), dot.clone());
+        move || {
+            match session::active() {
+                Some(s) => {
+                    b.set_icon_name("");
+                    b.set_label(&s.initial());
+                }
+                None => b.set_icon_name("avatar-default-symbolic"),
             }
-            None => b.set_icon_name("avatar-default-symbolic"),
+            let a = session::access();
+            dot.set_visible(session::active().is_some() && !a.loading && a.error.is_none());
         }
     };
     fill();
-    session::watch_active(&b, fill);
+    session::watch_active(&b, fill.clone());
+    session::watch_access(&b, fill);
     let w = win.clone();
     b.connect_clicked(move |_| crate::ui::you::open(&w));
-    b.upcast()
+    o.upcast()
 }
 
 /// The header of a main tab: the wordmark on the left, the profile picture on the right.
 pub fn tab_header(win: &Window) -> adw::HeaderBar {
-    let h = adw::HeaderBar::new();
-    h.set_show_title(false);
+    let h = adw::HeaderBar::builder().show_title(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["tab-header"]).build();
+    // CtrlWordmark: "WrtCtrl" in titleSmall, the muted tone.
     h.pack_start(&gtk::Label::builder().label("WrtCtrl").css_classes(["ctrl-wordmark"]).build());
     h.pack_end(&avatar(win));
     h
 }
 
+/// The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, centred, in the see-through
+/// bar tone with a thin edge and a soft shadow. The selected tab is a soft block of a deeper accent tone
+/// with its icon and name; the others show just their icon. A light tick on every change.
+fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+    bar.add_css_class("ctrl-tabbar");
+    bar.set_halign(gtk::Align::Center);
+    bar.set_valign(gtk::Align::End);
+    let mut parts: Vec<(&'static str, gtk::Button, gtk::Image, gtk::Label)> = vec![];
+    for (name, title, icon_name) in tabs {
+        let img = gtk::Image::from_icon_name(icon_name);
+        let label = gtk::Label::builder().label(*title).css_classes(["ctrl-tab-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        let inner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        inner.set_halign(gtk::Align::Center);
+        inner.append(&img);
+        inner.append(&label);
+        let b = gtk::Button::builder().child(&inner).css_classes(["ctrl-tab"]).tooltip_text(*title).build();
+        b.update_property(&[gtk::accessible::Property::Label(title)]);
+        let (st, n) = (stack.clone(), *name);
+        b.connect_clicked(move |_| {
+            if st.visible_child_name().as_deref() != Some(n) {
+                crate::ui::widgets::haptic("button-pressed");
+            }
+            st.set_visible_child_name(n);
+        });
+        bar.append(&b);
+        parts.push((name, b, img, label));
+    }
+    let update = move |st: &adw::ViewStack| {
+        let cur = st.visible_child_name();
+        for (name, b, img, label) in &parts {
+            let sel = cur.as_deref() == Some(*name);
+            if sel {
+                b.add_css_class("selected");
+            } else {
+                b.remove_css_class("selected");
+            }
+            img.set_pixel_size(if sel { 20 } else { 22 });
+            label.set_visible(sel);
+            b.set_has_tooltip(!sel);
+        }
+    };
+    update(stack);
+    stack.connect_visible_child_name_notify(update);
+    bar
+}
+
 pub fn page(win: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
-    let tabs: [(&str, &str, &str); 4] = [
+    let tabs: [(&'static str, &'static str, &'static str); 4] = [
         ("overview", t("Overview"), "view-grid-symbolic"),
         ("clients", t("Clients"), "computer-symbolic"),
         ("network", t("Network"), "network-workgroup-symbolic"),
@@ -56,16 +114,20 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         };
         let tv = adw::ToolbarView::new();
         tv.add_top_bar(&h);
-        tv.set_content(Some(&content));
+        // TabTitle: the tab's name under the wordmark (Overview shows the router's name instead).
+        if name != "overview" {
+            let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            col.append(&gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-title"]).build());
+            content.set_vexpand(true);
+            col.append(&content);
+            tv.set_content(Some(&col));
+        } else {
+            tv.set_content(Some(&content));
+        }
         stack.add_titled_with_icon(&tv, Some(name), title, icon);
         headers.push(h);
     }
-    let switcher = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Narrow).build();
-    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    bar.add_css_class("ctrl-tabbar");
-    bar.set_halign(gtk::Align::Center);
-    bar.set_valign(gtk::Align::End);
-    bar.append(&switcher);
+    let bar = tab_bar(&stack, &tabs);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     overlay.add_overlay(&bar);
@@ -80,6 +142,21 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     win.widget().add_breakpoint(wide);
     win.set_tabs(Some(stack.clone()));
+    // The ring and the charts are drawn in the palette's colours: draw them again when it changes.
+    let w = win.widget().downgrade();
+    crate::theme::on_change(move || {
+        fn redraw(w: &gtk::Widget) {
+            w.queue_draw();
+            let mut c = w.first_child();
+            while let Some(ch) = c {
+                redraw(&ch);
+                c = ch.next_sibling();
+            }
+        }
+        if let Some(w) = w.upgrade() {
+            redraw(w.upcast_ref());
+        }
+    });
     // For checking screens on a device: WRTCTRL_TAB=clients, WRTCTRL_PAGE=you|settings|client/<mac>|…
     if let Ok(t) = std::env::var("WRTCTRL_TAB") {
         stack.set_visible_child_name(&t);

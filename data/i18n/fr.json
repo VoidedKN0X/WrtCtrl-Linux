@@ -54,6 +54,7 @@
 "At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your routers and add them again.": "Au moins {a0} chiffres, différent du code PIN de votre téléphone. Si vous l’oubliez, la seule solution est de supprimer vos routeurs et de les ajouter à nouveau.",
 "At least {a0} digits, separate from your phone's PIN": "Au moins {a0} chiffres, distinct du code PIN de votre téléphone",
 "At most once a day, a list of what can be upgraded": "Au plus une fois par jour, la liste de ce qui peut être mis à niveau",
+"Back": "Retour",
 "Background checks": "Vérifications en arrière-plan",
 "Background checks while locked": "Vérifications en arrière-plan quand verrouillé",
 "Backup": "Sauvegarde",

@@ -96,7 +96,7 @@ async fn load_list(client: crate::api::Ubus) -> Result<Vec<NetClient>, RouterErr
 
 pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let outer = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Name, IP, MAC or vendor")).margin_start(12).margin_end(12).margin_top(4).margin_bottom(4).visible(false).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Name, IP, MAC or vendor")).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
     outer.append(&search);
     let chips_holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.append(&chips_holder);
@@ -208,7 +208,7 @@ fn render_list(win: &Window, data: &Rc<RefCell<Option<Vec<NetClient>>>>, list_bo
         list_box.append(&widgets::empty("computer-symbolic", t("No devices"), Some(t("No devices match. Change the filter, or pull to refresh."))));
         return;
     }
-    let count = gtk::Label::builder().label(f("{a0} online · {a1} known", &[("a0", &all.iter().filter(|c| c.online()).count()), ("a1", &all.len())]).to_uppercase()).xalign(0.0).css_classes(["status-text", "muted"]).margin_start(22).margin_top(8).margin_bottom(8).build();
+    let count = gtk::Label::builder().label(f("{a0} online · {a1} known", &[("a0", &all.iter().filter(|c| c.online()).count()), ("a1", &all.len())]).to_uppercase()).xalign(0.0).css_classes(["status-text", "muted"]).margin_start(20).margin_top(8).margin_bottom(8).build();
     list_box.append(&count);
     let blocked = all.iter().filter(|c| c.block_rule.is_some()).count() as i64;
     let g = Group::new(None);
@@ -398,11 +398,7 @@ pub fn open_client(win: &Window, mac: &str) {
                         b.append(&parts::note(t("This device isn’t known to the router any more.")));
                         return;
                     };
-                    if let Some(t) = header.title_widget().and_downcast::<adw::WindowTitle>() {
-                        t.set_title(&c.label());
-                    } else {
-                        header.set_title_widget(Some(&adw::WindowTitle::new(&c.label(), "")));
-                    }
+                    widgets::set_page_title(&header, &c.label());
                     current.replace(Some(c.clone()));
                     let phone = is_this_phone(&[c.ipv4.clone(), c.ipv6.clone()].concat(), &phone_addresses());
                     clear(&info_holder);

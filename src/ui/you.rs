@@ -30,7 +30,9 @@ pub fn open(win: &Window) {
     session::watch_access(&holder, move || f2());
     let f3 = fill.clone();
     routers::watch(&holder, move || f3());
-    let header = adw::HeaderBar::new();
+    // The profile header: a square close button and the "PROFILE" label in the middle.
+    let header = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+    header.pack_start(&gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Back")).action_name("navigation.pop").css_classes(["square-button"]).valign(gtk::Align::Center).build());
     header.set_title_widget(Some(&widgets::label(t("Profile"))));
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
@@ -46,11 +48,11 @@ fn content(win: &Window) -> gtk::Box {
 
     // Profile header: a square accent tile with the router's first letter.
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    head.set_margin_start(22);
-    head.set_margin_end(22);
+    head.set_margin_start(20);
+    head.set_margin_end(20);
     head.set_margin_top(14);
     head.set_margin_bottom(18);
-    let tile = gtk::Label::builder().css_classes(["hero", "title-1"]).width_request(68).height_request(68).build();
+    let tile = gtk::Label::builder().css_classes(["avatar-tile"]).width_request(68).height_request(68).build();
     tile.set_label(&server.as_ref().map(|s| s.initial()).unwrap_or_else(|| "·".into()));
     tile.set_valign(gtk::Align::Center);
     head.append(&tile);
@@ -90,8 +92,8 @@ fn content(win: &Window) -> gtk::Box {
         body.append(&g.root);
         if let Some(e) = &access.error {
             let l = widgets::text(&crate::ui::util::error_message(e, &s.host()), &["error-text", "caption"]);
-            l.set_margin_start(22);
-            l.set_margin_end(22);
+            l.set_margin_start(20);
+            l.set_margin_end(20);
             l.set_margin_top(4);
             body.append(&l);
         }
@@ -118,8 +120,8 @@ fn content(win: &Window) -> gtk::Box {
 
     // Support is the accent button at the bottom, as in every Ctrl app.
     let foot = gtk::Box::new(gtk::Orientation::Vertical, 14);
-    foot.set_margin_start(12);
-    foot.set_margin_end(12);
+    foot.set_margin_start(20);
+    foot.set_margin_end(20);
     foot.set_margin_top(12);
     let w = win.clone();
     foot.append(&widgets::cta(t("Support WrtCtrl"), Some("starred-symbolic"), move |_| widgets::open_url(&w, SPONSOR_URL)));

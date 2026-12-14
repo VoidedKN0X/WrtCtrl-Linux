@@ -282,7 +282,7 @@ const CRITICAL_SERVICES: [&str; 8] = ["network", "firewall", "uhttpd", "rpcd", "
 
 pub fn open_services(win: &Window) {
     let (page, _, body) = parts::screen(t("Services"));
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Find a service")).margin_start(12).margin_end(12).margin_top(8).margin_bottom(4).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Find a service")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
     body.append(&search);
     let data: Rc<RefCell<Vec<Service>>> = Rc::new(RefCell::new(vec![]));
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -394,7 +394,7 @@ pub fn open_packages(win: &Window) {
             }
             let acl = session::acl();
             let can_upgrade = session::writable() && acl.can_upgrade_packages();
-            b.append(&gtk::Label::builder().label(f("Package manager: {a0}", &[("a0", &(if pm == PackageManager::Apk { "apk" } else { "opkg" }))]).to_uppercase()).xalign(0.0).css_classes(["status-text", "muted"]).margin_start(22).margin_top(6).margin_bottom(6).build());
+            b.append(&gtk::Label::builder().label(f("Package manager: {a0}", &[("a0", &(if pm == PackageManager::Apk { "apk" } else { "opkg" }))]).to_uppercase()).xalign(0.0).css_classes(["status-text", "muted"]).margin_start(20).margin_top(6).margin_bottom(6).build());
             let warn = parts::card();
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             let i = gtk::Image::from_icon_name("dialog-warning-symbolic");
@@ -441,8 +441,8 @@ pub fn open_packages(win: &Window) {
             b.append(&g.root);
             if can_upgrade {
                 let buttons = gtk::Box::new(gtk::Orientation::Vertical, 10);
-                buttons.set_margin_start(12);
-                buttons.set_margin_end(12);
+                buttons.set_margin_start(20);
+                buttons.set_margin_end(20);
                 buttons.set_margin_top(12);
                 set_sel_label();
                 let all = gtk::Button::builder().label(f("Upgrade all ({a0})", &[("a0", &list.len())])).css_classes(["cta"]).build();
@@ -516,8 +516,8 @@ where
         }
     };
     clear(status);
-    status.set_margin_start(22);
-    status.set_margin_end(22);
+    status.set_margin_start(20);
+    status.set_margin_end(20);
     status.set_margin_top(8);
     status.append(&gtk::Label::builder().label(&label).xalign(0.0).build());
     let p = gtk::ProgressBar::builder().css_classes(["ctrl-progress"]).build();
@@ -542,10 +542,10 @@ where
         }
         match r {
             Ok(o) => {
-                let head = gtk::Label::builder().label(if o.code == 0 { f("Done (exit code {a0})", &[("a0", &o.code)]) } else { f("Failed (exit code {a0})", &[("a0", &o.code)]) }).xalign(0.0).css_classes(["heading", if o.code == 0 { "accent-text" } else { "error-text" }]).margin_start(22).margin_top(8).margin_bottom(8).build();
+                let head = gtk::Label::builder().label(if o.code == 0 { f("Done (exit code {a0})", &[("a0", &o.code)]) } else { f("Failed (exit code {a0})", &[("a0", &o.code)]) }).xalign(0.0).css_classes(["heading", if o.code == 0 { "accent-text" } else { "error-text" }]).margin_start(20).margin_top(8).margin_bottom(8).build();
                 output.append(&head);
                 let text = gtk::Label::builder().label(if o.output.trim().is_empty() { "—".to_string() } else { o.output.clone() }).xalign(0.0).selectable(true).css_classes(["mono", "caption"]).build();
-                let sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&text).css_classes(["md-code"]).margin_start(12).margin_end(12).build();
+                let sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&text).css_classes(["md-code"]).margin_start(20).margin_end(20).build();
                 output.append(&sc);
             }
             Err(e) => {
@@ -583,7 +583,7 @@ impl LogFilter {
 
 pub fn open_logs(win: &Window) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Search the log")).margin_start(12).margin_end(12).margin_top(8).margin_bottom(4).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Search the log")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
     body.append(&search);
     let filter = Rc::new(Cell::new(LogFilter::All));
     let lines: Rc<RefCell<Vec<LogLine>>> = Rc::new(RefCell::new(vec![]));

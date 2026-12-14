@@ -54,6 +54,7 @@
 "At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your routers and add them again.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon. Als je ze vergeet, kun je alleen nog binnen door je routers te verwijderen en opnieuw toe te voegen.",
 "At least {a0} digits, separate from your phone's PIN": "Minstens {a0} cijfers, los van de pincode van je telefoon",
 "At most once a day, a list of what can be upgraded": "Hoogstens één keer per dag, een lijst van wat geüpgraded kan worden",
+"Back": "Terug",
 "Background checks": "Achtergrondcontroles",
 "Background checks while locked": "Achtergrondcontroles terwijl vergrendeld",
 "Backup": "Back-up",

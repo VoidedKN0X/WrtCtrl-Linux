@@ -260,11 +260,11 @@ pub fn line_chart(times: Vec<i64>, series: Vec<Series>, format: impl Fn(f64) -> 
         let (series, touch) = (series.clone(), touch.clone());
         area.set_draw_func(move |_, cr, w, h| {
             let (w, h) = (w as f64, h as f64);
-            let grid = crate::theme::muted();
+            let grid = crate::theme::grid();
             cr.set_line_width(1.0);
             for (i, fr) in [0.0, 0.5, 1.0].iter().enumerate() {
                 let y = (h - fr * h).clamp(0.5, h - 0.5);
-                set(cr, &grid, 0.35);
+                set(cr, &grid, 1.0);
                 if i == 0 {
                     cr.set_dash(&[], 0.0);
                 } else {
@@ -409,7 +409,7 @@ pub fn sparkline(title: &str, series: Vec<Series>, format: impl Fn(f64) -> Strin
     let area = gtk::DrawingArea::builder().content_height(36).hexpand(true).build();
     area.set_draw_func(move |_, cr, w, h| {
         let (w, h) = (w as f64, h as f64);
-        set(cr, &crate::theme::muted(), 0.35);
+        set(cr, &crate::theme::grid(), 1.0);
         cr.set_line_width(1.0);
         cr.move_to(0.0, h - 0.5);
         cr.line_to(w, h - 0.5);
@@ -671,8 +671,8 @@ fn set_error(me: &Rc<FeedInner>, msg: Option<&str>) {
 /// A muted note under a group (the read-only and "not allowed" hints).
 pub fn note(text: &str) -> gtk::Label {
     let l = crate::ui::widgets::text(text, &["caption", "dim-label"]);
-    l.set_margin_start(22);
-    l.set_margin_end(22);
+    l.set_margin_start(20);
+    l.set_margin_end(20);
     l.set_margin_top(8);
     l.set_margin_bottom(8);
     l

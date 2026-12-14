@@ -2,8 +2,6 @@
 <gresources>
   <gresource prefix="/com/vknxworks/WrtCtrl">
     <file alias="style.css">style.css</file>
-    <file alias="theme-light.css">theme-light.css</file>
-    <file alias="theme-dark.css">theme-dark.css</file>
     <file alias="icons/scalable/actions/tag-symbolic.svg">icons/scalable/actions/tag-symbolic.svg</file>
   </gresource>
 </gresources>

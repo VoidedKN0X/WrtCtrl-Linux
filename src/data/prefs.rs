@@ -17,8 +17,10 @@ pub const INTERVALS: [u32; 4] = [15, 30, 60, 120];
 pub struct Prefs {
     /// "system", "light", "dark" or "black".
     pub theme: String,
-    /// The phone's accent colour instead of WrtCtrl's violet (Android: colour from wallpaper).
-    pub system_accent: bool,
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's
+    /// accent colour instead of WrtCtrl's violet. A new key, so the old switch (off by default before)
+    /// doesn't carry over.
+    pub wallpaper_colour: bool,
     /// Solid panels instead of glass.
     pub reduce_transparency: bool,
     /// Overlay (storage for settings and installed packages) use, in percent, from which it's flagged.
@@ -55,7 +57,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
             reduce_transparency: false,
             overlay_warn_percent: 85,
             mem_warn_percent: 85,
