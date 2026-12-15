@@ -14,7 +14,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
-use std::rc::Rc;
 use std::sync::Mutex;
 
 use adw::prelude::*;
@@ -306,7 +305,7 @@ thread_local! {
     static PUSH_STATE: Cell<PushState> = const { Cell::new(PushState::Off) };
     static CHECKING: Cell<bool> = const { Cell::new(false) };
     static HELD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
-    static WATCHERS: RefCell<Vec<(glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+    static WATCHERS: RefCell<Vec<(glib::WeakRef<gtk::Widget>, std::rc::Weak<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
     static POSTED: RefCell<HashMap<String, BTreeSet<String>>> = RefCell::new(HashMap::new());
     static LAST: RefCell<HashMap<String, CheckState>> = RefCell::new(HashMap::new());
     static LAST_WAKE: Cell<i64> = const { Cell::new(0) };
@@ -349,14 +348,14 @@ pub fn push_state() -> PushState {
 /// Calls `f` when the push state or a check's result changes, while `owner` is alive.
 pub fn watch(owner: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
-    WATCHERS.with(|w| w.borrow_mut().push((weak, Rc::new(f))));
+    WATCHERS.with(|w| w.borrow_mut().push((weak, crate::ui::release::tie(owner, std::rc::Rc::new(f) as std::rc::Rc<dyn Fn()>))));
 }
 
 fn changed() {
     let list: Vec<_> = WATCHERS.with(|w| {
         let mut w = w.borrow_mut();
-        w.retain(|(r, _)| r.upgrade().is_some());
-        w.iter().map(|(_, f)| f.clone()).collect()
+        w.retain(|(r, f)| r.upgrade().is_some() && f.strong_count() > 0);
+        w.iter().filter_map(|(_, f)| f.upgrade()).collect()
     });
     for f in list {
         f();

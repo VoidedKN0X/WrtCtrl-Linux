@@ -74,6 +74,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
             optional.replace(Some(list));
             render();
         })
+        .below_banner()
     };
     OPTIONAL_FEED.with(|o| o.replace(Some(feed.clone())));
     body.append(feed.widget());
@@ -326,14 +327,14 @@ pub fn open_services(win: &Window) {
         let r = render.clone();
         search.connect_search_changed(move |_| r());
     }
-    SERVICES_FEED.with(|s| s.replace(Some(feed.clone())));
+    SERVICES_FEED.with(|s| s.replace(Some(feed.downgrade())));
     body.append(feed.widget());
     body.append(&list);
     win.push(&page);
 }
 
 thread_local! {
-    static SERVICES_FEED: RefCell<Option<Feed>> = const { RefCell::new(None) };
+    static SERVICES_FEED: RefCell<Option<crate::ui::parts::FeedWeak>> = const { RefCell::new(None) };
 }
 
 fn service_menu(win: &Window, s: &Service) {
@@ -368,7 +369,7 @@ fn do_action(win: &Window, s: &Service, action: &'static str) {
     let n2 = name.clone();
     widgets::spawn(win, async move { session::require()?.service_action(&n2, action).await.map_err(anyhow::Error::new) }, move |_| {
         w.toast(&f("{a0}: {a1} done", &[("a0", &name), ("a1", &action)]));
-        if let Some(feed) = SERVICES_FEED.with(|s| s.borrow().clone()) {
+        if let Some(feed) = SERVICES_FEED.with(|s| s.borrow().as_ref().and_then(|w| w.upgrade())) {
             feed.refresh();
         }
     });
@@ -468,6 +469,13 @@ pub fn open_packages(win: &Window) {
         Ok((pm, list))
     }, show);
     feed.replace(Some(fd.clone()));
+    // The feed's content refers back to the feed: let go once the screen is closed (release.rs).
+    {
+        let f2 = feed.clone();
+        crate::ui::release::on_close(&status, move || {
+            f2.take();
+        });
+    }
     body.append(&status);
     body.append(fd.widget());
     body.append(&output);
@@ -619,7 +627,7 @@ pub fn open_logs(win: &Window) {
             // Newest at the bottom, as LuCI shows it.
             for l in lines.borrow().iter().filter(|l| f.matches(l) && (q.is_empty() || l.msg.to_lowercase().contains(&q))) {
                 let err = (0..=3).contains(&l.priority);
-                let time = if l.time > 0 { glib::DateTime::from_unix_local(l.time / 1000).ok().and_then(|d| d.format("%b %e %H:%M:%S").ok()).map(|s| s.to_string()).unwrap_or_default() } else { String::new() };
+                let time = if l.time > 0 { glib::DateTime::from_unix_local(l.time / 1000).ok().map(|d| crate::i18n::format_date(&d, "%b %e %H:%M:%S")).map(|s| s.to_string()).unwrap_or_default() } else { String::new() };
                 let head = if err { format!("{time}  ·  {}\n", t("error").to_uppercase()) } else { format!("{}\n", time.to_uppercase()) };
                 if err {
                     buffer.insert_with_tags_by_name(&mut end, &head, &["head", "err"]);

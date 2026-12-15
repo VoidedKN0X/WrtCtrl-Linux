@@ -28,3 +28,13 @@ Translations come from the Android app's strings: `python3 -I scripts/i18n.py ta
 (with `data/i18n/manual-*.json` for the Linux-only wording).
 
 `CTRL_FONT_SCALE=1.25` (testhooks) scales every text like the phone's text size setting, to check layouts.
+
+### Long runs and large text (test builds)
+
+`WRTCTRL_TEST_SOAK=5` goes back to the first screen and opens the next screen every 5 s, round and round
+(`WRTCTRL_TEST_SOAK_ONLY=a,b` only those steps; `blank` is a plain page to compare with), to watch memory,
+threads and file descriptors over 10 minutes. `WRTCTRL_TEST_FONT=1.25` or `CTRL_FONT_SCALE=1.25` scales text
+like the system's text size and prints `TEST overflow` lines for anything wider than the window.
+`CTRL_TEST_RELEASE=1` reports whether closed screens are freed (release.rs; `=0` keeps their handlers).
+`WRTCTRL_TEST_CLOSE=<secs>` closes the window after that long (to measure the app hidden or quitting).
+Run these in a private headless phoc (WLR_BACKENDS=headless, temp HOME/XDG, private D-Bus, throwaway keyring).

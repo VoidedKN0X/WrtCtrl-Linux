@@ -74,6 +74,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
             },
             move |b, d: TabData| show_tab(&win, b, d),
         )
+        .below_banner()
     };
     body.append(feed.widget());
     TAB_FEED.with(|t| t.replace(Some(feed)));
@@ -154,6 +155,7 @@ fn show_tab(win: &Window, b: &gtk::Box, d: TabData) {
 }
 
 /// Testing hook (WRTCTRL_PAGE=test-guest): flips the guest Wi-Fi.
+#[cfg(feature = "testhooks")]
 pub fn test_guest() {
     crate::rt::spawn_local(async {
         let Some(c) = session::client() else { return };
@@ -185,15 +187,15 @@ pub fn switch_guest(guests: &[WifiIface], on: bool) {
 
 thread_local! {
     /// The pushed screen showing now, refreshed after a change.
-    static OPEN: std::cell::RefCell<Option<Feed>> = const { std::cell::RefCell::new(None) };
+    static OPEN: std::cell::RefCell<Option<parts::FeedWeak>> = const { std::cell::RefCell::new(None) };
 }
 
 pub fn set_open(f: &Feed) {
-    OPEN.with(|o| o.replace(Some(f.clone())));
+    OPEN.with(|o| o.replace(Some(f.downgrade())));
 }
 
 pub fn refresh_open() {
-    if let Some(f) = OPEN.with(|o| o.borrow().clone()) {
+    if let Some(f) = OPEN.with(|o| o.borrow().as_ref().and_then(|w| w.upgrade())) {
         f.refresh();
     }
 }

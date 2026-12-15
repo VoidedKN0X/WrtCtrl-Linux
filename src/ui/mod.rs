@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #[cfg(feature = "testhooks")]
-#[cfg(feature = "testhooks")]
 pub mod frametest;
 pub mod flat;
 pub mod glow;
@@ -17,6 +16,9 @@ pub mod parts;
 pub mod settings;
 pub mod setup;
 pub mod system;
+pub mod release;
+#[cfg(feature = "testhooks")]
+pub mod soak;
 pub mod util;
 pub mod widgets;
 pub mod window;
@@ -83,6 +85,7 @@ fn open_now(win: &Window, target: &str) {
         "notifications" => notifications::open(win),
         "add-router" => setup::open_add(win),
         // Testing hook: switches the guest Wi-Fi through the apply flow (rollback countdown and confirm).
+        #[cfg(feature = "testhooks")]
         "test-guest" => network::test_guest(),
         _ => {}
     }

@@ -162,10 +162,38 @@ where
                 wait = if ok { interval_s } else { (wait * 2).min(max_s) };
                 glib::timeout_future_seconds(wait).await;
             } else {
-                glib::timeout_future(std::time::Duration::from_millis(700)).await;
+                // Off screen or in the background: no timer, wait until it's shown again (or gone).
+                until_shown(&weak).await;
             }
         }
     });
+}
+
+/// Waits until `w` is mapped or its window becomes active (or `w` goes): no wake-ups meanwhile.
+pub async fn until_shown(w: &glib::WeakRef<gtk::Widget>) {
+    let Some(widget) = w.upgrade() else { return };
+    let (tx, rx) = async_channel::bounded::<()>(1);
+    let t = tx.clone();
+    let on_map = widget.connect_map(move |_| {
+        let _ = t.try_send(());
+    });
+    let win = widget.root().and_downcast::<gtk::Window>();
+    let on_active = win.as_ref().map(|win| {
+        let t = tx.clone();
+        win.connect_is_active_notify(move |_| {
+            let _ = t.try_send(());
+        })
+    });
+    drop(tx);
+    drop(widget);
+    // Ends when shown, or when the widget is gone with its handler (no sender left).
+    let _ = rx.recv().await;
+    if let Some(widget) = w.upgrade() {
+        widget.disconnect(on_map);
+    }
+    if let (Some(win), Some(h)) = (win, on_active) {
+        win.disconnect(h);
+    }
 }
 
 // ---------------------------------------------------------------- charts
@@ -539,9 +567,21 @@ struct FeedInner {
     result: std::cell::RefCell<Option<Rc<dyn Fn(bool)>>>,
     busy: Cell<bool>,
     loaded: Cell<bool>,
+    /// Under the tab's connection banner: a connection problem is shown there once, not again here.
+    below_banner: Cell<bool>,
 }
 
 type RefCellFn = std::cell::RefCell<Option<Rc<dyn Fn()>>>;
+
+/// See [Feed::downgrade].
+#[derive(Clone)]
+pub struct FeedWeak(std::rc::Weak<FeedInner>);
+
+impl FeedWeak {
+    pub fn upgrade(&self) -> Option<Feed> {
+        self.0.upgrade().map(Feed)
+    }
+}
 
 impl Feed {
     /// `load` runs on Tokio with the active router's client; `show` fills the (emptied) content box.
@@ -559,7 +599,7 @@ impl Feed {
         root.append(&error);
         root.append(&spinner);
         root.append(&content);
-        let feed = Feed(Rc::new(FeedInner { root, error, content, spinner, reload: std::cell::RefCell::new(None), result: std::cell::RefCell::new(None), busy: Cell::new(false), loaded: Cell::new(false) }));
+        let feed = Feed(Rc::new(FeedInner { root, error, content, spinner, reload: std::cell::RefCell::new(None), result: std::cell::RefCell::new(None), busy: Cell::new(false), loaded: Cell::new(false), below_banner: Cell::new(false) }));
         let (load, show) = (Rc::new(load), Rc::new(show));
         let weak = Rc::downgrade(&feed.0);
         let run = move |done: Option<Box<dyn FnOnce(bool)>>| {
@@ -636,12 +676,23 @@ impl Feed {
         &self.0.root
     }
 
+    /// A reference that doesn't keep the screen alive.
+    pub fn downgrade(&self) -> FeedWeak {
+        FeedWeak(Rc::downgrade(&self.0))
+    }
+
     /// Loads again now (after a change).
     pub fn refresh(&self) {
         let r = self.0.reload.borrow().clone();
         if let Some(r) = r {
             r();
         }
+    }
+
+    /// The tab shows [connection_banner] above this: a connection problem isn't repeated as a card.
+    pub fn below_banner(self) -> Self {
+        self.0.below_banner.set(true);
+        self
     }
 
     /// Calls `f` after every load with whether it worked.
@@ -656,6 +707,10 @@ fn set_error(me: &Rc<FeedInner>, msg: Option<&str>) {
         me.error.remove(&c);
     }
     if let Some(m) = msg {
+        // The banner above already says it (the same connection problem).
+        if me.below_banner.get() && session::access().error.is_some_and(|e| !matches!(e, RouterError::Locked)) {
+            return;
+        }
         let weak = Rc::downgrade(me);
         me.error.append(&error_card(m, move || {
             if let Some(me) = weak.upgrade() {

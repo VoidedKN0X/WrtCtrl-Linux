@@ -61,11 +61,9 @@ fn main() -> gtk::glib::ExitCode {
         let p = data::prefs::load();
         // The vendor list is unpacked once, in the background, before the Clients tab needs it.
         std::thread::spawn(data::oui::warm);
-        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        // Test hook: WRTCTRL_TEST_FONT / CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
         #[cfg(feature = "testhooks")]
-        if let (Some(s), Some(st)) = (crate::test_env("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
-            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
-        }
+        ui::soak::font("WRTCTRL_TEST_FONT");
         theme::init("/com/vknxworks/WrtCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();

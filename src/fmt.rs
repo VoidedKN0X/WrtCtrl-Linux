@@ -86,12 +86,12 @@ fn local(epoch_s: i64) -> Option<glib::DateTime> {
 
 /// "12 Mar 2026".
 pub fn date(epoch_s: i64) -> String {
-    local(epoch_s).and_then(|d| d.format("%e %b %Y").ok()).map(|s| s.trim().to_string()).unwrap_or_default()
+    local(epoch_s).map(|d| crate::i18n::format_date(&d, "%e %b %Y")).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
 /// "12 Mar 2026, 14:02".
 pub fn date_time(epoch_s: i64) -> String {
-    local(epoch_s).and_then(|d| d.format("%e %b %Y, %H:%M").ok()).map(|s| s.trim().to_string()).unwrap_or_default()
+    local(epoch_s).map(|d| crate::i18n::format_date(&d, "%e %b %Y, %H:%M")).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
 /// "14:02" today, otherwise "12 Mar, 14:02".

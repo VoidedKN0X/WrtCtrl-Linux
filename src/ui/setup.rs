@@ -288,7 +288,7 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
                 d.connect_response(None, move |_, r| {
                     if r == "ok" {
                         routers::allow_http(&b2);
-                        if let Some(c) = c2.borrow().clone() {
+                        if let Some(c) = { let v = c2.borrow().clone(); v } {
                             c();
                         }
                     }
@@ -321,7 +321,7 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
                                         s.pinned_host = info.host.clone();
                                         s.pin = info.sha256.clone();
                                     }
-                                    if let Some(c) = c3.borrow().clone() {
+                                    if let Some(c) = { let v = c3.borrow().clone(); v } {
                                         c();
                                     }
                                 });
@@ -336,6 +336,13 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
             });
         });
         connect_fn.replace(Some(f.clone()));
+        // It holds itself (to ask again after the HTTP question): let go once the screen is closed.
+        {
+            let c = connect_fn.clone();
+            crate::ui::release::on_close(&connect, move || {
+                c.take();
+            });
+        }
         connect.connect_clicked(move |_| f());
         let r = refresh.clone();
         let c2 = connect.clone();

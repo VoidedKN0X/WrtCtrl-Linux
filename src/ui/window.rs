@@ -54,6 +54,18 @@ impl Window {
                 crate::ui::lock::on_background();
             }
         });
+        // Closed screens are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
+        // Test builds: WRTCTRL_TEST_CLOSE=<secs> closes the window after that long (idle measurements).
+        #[cfg(feature = "testhooks")]
+        if let Some(secs) = std::env::var("WRTCTRL_TEST_CLOSE").ok().and_then(|v| v.parse::<u32>().ok()) {
+            let w = win.downgrade();
+            gtk::glib::timeout_add_seconds_local_once(secs, move || {
+                if let Some(w) = w.upgrade() {
+                    gtk::prelude::GtkWindowExt::close(&w);
+                }
+            });
+        }
         let this = Self(Rc::new(Inner { win, nav, toasts, tabs: RefCell::new(None) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this

@@ -172,8 +172,19 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // WRTCTRL_TEST_FRAMES=12 (testhooks builds): after 12 s, scrolls the open tab's list for 4 s and prints
     // the frame times.
     #[cfg(feature = "testhooks")]
-    #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "WRTCTRL_TEST_FRAMES");
+    // WRTCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        let steps = ["overview", "clients", "network", "system", "client/aa:bb:cc:dd:ee:01", "wifi", "dhcp", "forwards", "interfaces", "firewall", "hostnames", "diagnostics", "services", "packages", "logs", "you", "settings", "blocked", "ddns", "routers", "notifications"]
+            .into_iter()
+            .map(|t| {
+                let w = win.clone();
+                (t, std::rc::Rc::new(move || crate::ui::open_target(&w, t)) as std::rc::Rc<dyn Fn()>)
+            })
+            .collect();
+        crate::ui::soak::start(win.widget(), "WRTCTRL_TEST_SOAK", "WRTCTRL_TEST_FONT", steps);
+    }
     adw::NavigationPage::builder().title("WrtCtrl").tag("home").child(&overlay).build()
 }
 

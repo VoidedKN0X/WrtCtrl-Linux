@@ -179,13 +179,20 @@ pub fn open(win: &Window) {
             let (w, b, h) = (w.clone(), b.clone(), h.clone());
             // After the switch that asked for it has finished its own signal.
             gtk::glib::idle_add_local_once(move || {
-                if let Some(r) = h.borrow().clone() {
+                if let Some(r) = { let v = h.borrow().clone(); v } {
                     fill(&w, &b, &r);
                 }
             });
         })
     };
     holder.replace(Some(rebuild.clone()));
+    // The rebuild holds itself: let go once the screen is closed (release.rs).
+    {
+        let h = holder.clone();
+        crate::ui::release::on_close(&body, move || {
+            h.take();
+        });
+    }
     fill(win, &body, &rebuild);
     // The last checks are read from their sealed files off the main thread.
     {

@@ -241,6 +241,7 @@
 "It can rejoin after a minute": "Il peut se reconnecter après une minute",
 "It stays on your local network": "Il reste sur votre réseau local",
 "Its traffic is silently thrown away; apps wait until they give up": "Son trafic est jeté sans réponse ; les applis attendent jusqu’à abandonner",
+"Keeps WrtCtrl running after you close it, and starts it when you log in": "Garde WrtCtrl actif après sa fermeture et le lance à la connexion",
 "Kept on this phone only, never sent to the router.": "Conservé uniquement sur ce téléphone, jamais envoyé au routeur.",
 "Kernel": "Noyau",
 "Last handshake {a0}": "Dernière négociation {a0}",
@@ -329,6 +330,7 @@
 "OK": "OK",
 "OPEN SOURCE · TELEMETRY-FREE · ARM64": "OPEN SOURCE · SANS TÉLÉMÉTRIE · ARM64",
 "Off": "Désactivé",
+"Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open.": "Désactivé : WrtCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; vous n'êtes donc averti que lorsqu'il est ouvert.",
 "Offline": "Hors ligne",
 "Offline for {a0}": "Hors ligne depuis {a0}",
 "On": "Activé",
@@ -417,6 +419,7 @@
 "Rule turned off on the router": "Règle désactivée sur le routeur",
 "Run": "Exécuter",
 "Run from the router": "Exécutés depuis le routeur",
+"Run in the background": "Exécuter en arrière-plan",
 "Running": "En cours",
 "Running · port {a0}": "Active · port {a0}",
 "Running, enabled at boot, start, stop, restart": "En cours, activés au démarrage, démarrer, arrêter, redémarrer",
@@ -720,8 +723,5 @@
 "{router}: {n} package updates": "{router} : {n} mises à jour de paquets",
 "• nlbwmon (System › Packages, or apk add nlbwmon) for totals per day or month, or\n• permission for LuCI's connection list (\"luci\": [\"getConntrackList\"] in WrtCtrl's permission file) for a live rate.\nThe README's permission file has both. After changing it, run /etc/init.d/rpcd restart and sign in again.": "• nlbwmon (Système › Paquets, ou apk add nlbwmon) pour des totaux par jour ou par mois, ou\n• le droit de lire la liste des connexions de LuCI (\"luci\": [\"getConntrackList\"] dans le fichier de droits de WrtCtrl) pour un débit en direct.\nLe fichier de droits du README contient les deux. Après l’avoir modifié, exécutez /etc/init.d/rpcd restart et reconnectez-vous.",
 "■ Download": "■ Téléchargement",
-"■ Upload": "■ Envoi",
-"Run in the background": "Exécuter en arrière-plan",
-"Keeps WrtCtrl running after you close it, and starts it when you log in": "Garde WrtCtrl actif après sa fermeture et le lance à la connexion",
-"Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open.": "Désactivé : WrtCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; vous n'êtes donc averti que lorsqu'il est ouvert."
+"■ Upload": "■ Envoi"
 }

@@ -281,7 +281,7 @@ fn load_palette() {
     let provider = gtk::CssProvider::new();
     provider.load_from_string(&text);
     PROVIDER.with(|p| {
-        if let Some(old) = p.borrow_mut().take() {
+        if let Some(old) = { let v = p.borrow_mut().take(); v } {
             gtk::style_context_remove_provider_for_display(&display, &old);
         }
         // Above libadwaita's own colours, below the app's rules.

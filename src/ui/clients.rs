@@ -117,7 +117,8 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         d2.replace(Some(list));
         b.append(&gtk::Box::new(gtk::Orientation::Vertical, 0));
         r2();
-    });
+    })
+    .below_banner();
     body.append(feed.widget());
     body.append(&list_box);
     {
@@ -338,7 +339,7 @@ pub fn block_summary(rule: &BlockRule) -> String {
 /// The short name of weekday `d` (0 = Monday) in the phone's language.
 fn weekday_short(d: u8) -> String {
     // 1 January 2024 was a Monday.
-    glib::DateTime::from_local(2024, 1, 1 + d as i32, 12, 0, 0.0).ok().and_then(|x| x.format("%a").ok()).map(|s| s.to_string()).unwrap_or_else(|| crate::api::clients::WEEKDAYS[d as usize % 7].into())
+    glib::DateTime::from_local(2024, 1, 1 + d as i32, 12, 0, 0.0).ok().map(|x| crate::i18n::format_date(&x, "%a")).map(|s| s.to_string()).unwrap_or_else(|| crate::api::clients::WEEKDAYS[d as usize % 7].into())
 }
 
 /// Weekday (0 = Monday) and time of this phone's clock.
@@ -463,17 +464,17 @@ pub fn open_client(win: &Window, mac: &str) {
             }
         });
     }
-    PAGE_FEED.with(|p| p.replace(Some(feed)));
+    PAGE_FEED.with(|p| p.replace(Some(feed.downgrade())));
     win.push(&page);
 }
 
 thread_local! {
     /// The open device page's data, refreshed after a change.
-    static PAGE_FEED: RefCell<Option<Feed>> = const { RefCell::new(None) };
+    static PAGE_FEED: RefCell<Option<crate::ui::parts::FeedWeak>> = const { RefCell::new(None) };
 }
 
 fn refresh_page() {
-    if let Some(f) = PAGE_FEED.with(|p| p.borrow().clone()) {
+    if let Some(f) = PAGE_FEED.with(|p| p.borrow().as_ref().and_then(|w| w.upgrade())) {
         f.refresh();
     }
 }
@@ -889,7 +890,7 @@ fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &
         move |ok| {
             refresh_page();
             BLOCKED_FEED.with(|b| {
-                if let Some(f) = { let c = b.borrow().clone(); c } {
+                if let Some(f) = { let c = b.borrow().as_ref().and_then(|w| w.upgrade()); c } {
                     f.refresh();
                 }
             });
@@ -907,7 +908,7 @@ fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &
                         |_| {
                             refresh_page();
                             BLOCKED_FEED.with(|b| {
-                                if let Some(f) = { let c = b.borrow().clone(); c } {
+                                if let Some(f) = { let c = b.borrow().as_ref().and_then(|w| w.upgrade()); c } {
                                     f.refresh();
                                 }
                             });
@@ -957,7 +958,7 @@ fn nlbw_history(mac: &str) -> gtk::Widget {
             } else {
                 card.append(&parts::usage_bars(periods.iter().map(|p| (p.rx_bytes, p.tx_bytes)).collect()));
                 let axis = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-                let date = |d: crate::api::clients::Date| glib::DateTime::from_local(d.0, d.1 as i32, d.2 as i32, 12, 0, 0.0).ok().and_then(|x| x.format("%e %b").ok()).map(|s| s.trim().to_string()).unwrap_or_else(|| d.to_string());
+                let date = |d: crate::api::clients::Date| glib::DateTime::from_local(d.0, d.1 as i32, d.2 as i32, 12, 0, 0.0).ok().map(|x| crate::i18n::format_date(&x, "%e %b")).map(|s| s.trim().to_string()).unwrap_or_else(|| d.to_string());
                 axis.append(&gtk::Label::builder().label(date(periods[0].start)).hexpand(true).xalign(0.0).css_classes(["caption", "muted"]).build());
                 if periods.len() > 1 {
                     axis.append(&gtk::Label::builder().label(date(periods[periods.len() - 1].start)).css_classes(["caption", "muted"]).build());
@@ -968,7 +969,7 @@ fn nlbw_history(mac: &str) -> gtk::Widget {
                 legend.append(&parts::legend(1, t("■ Upload").trim_start_matches('■').trim()));
                 card.append(&legend);
                 let last = periods[periods.len() - 1];
-                let medium = glib::DateTime::from_local(last.start.0, last.start.1 as i32, last.start.2 as i32, 12, 0, 0.0).ok().and_then(|x| x.format("%e %b %Y").ok()).map(|s| s.trim().to_string()).unwrap_or_default();
+                let medium = glib::DateTime::from_local(last.start.0, last.start.1 as i32, last.start.2 as i32, 12, 0, 0.0).ok().map(|x| crate::i18n::format_date(&x, "%e %b %Y")).map(|s| s.trim().to_string()).unwrap_or_default();
                 card.append(&gtk::Label::builder().label(f("Since {a0}: {a1} down, {a2} up", &[("a0", &medium), ("a1", &fmt::bytes(last.rx_bytes)), ("a2", &fmt::bytes(last.tx_bytes))])).xalign(0.0).wrap(true).css_classes(["mono", "muted"]).build());
             }
             card.append(&widgets::text(t("From nlbwmon, one bar per accounting period (the last 12). The period is nlbwmon's database interval: monthly by default; set it to one day in /etc/config/nlbwmon (option database_interval '2026-01-01/1') for daily bars."), &["dim-label", "caption"]));
@@ -1023,7 +1024,7 @@ fn live_rate(c: &NetClient, nlbw_installed: bool) -> gtk::Widget {
 // ---------------------------------------------------------------- blocked devices (BlockedScreen.kt)
 
 thread_local! {
-    static BLOCKED_FEED: RefCell<Option<Feed>> = const { RefCell::new(None) };
+    static BLOCKED_FEED: RefCell<Option<crate::ui::parts::FeedWeak>> = const { RefCell::new(None) };
 }
 
 pub fn open_blocked(win: &Window) {
@@ -1083,6 +1084,6 @@ pub fn open_blocked(win: &Window) {
         )
     };
     body.append(feed.widget());
-    BLOCKED_FEED.with(|b| b.replace(Some(feed)));
+    BLOCKED_FEED.with(|b| b.replace(Some(feed.downgrade())));
     win.push(&page);
 }

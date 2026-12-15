@@ -228,6 +228,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
                 show(&win, b, &snap);
             },
         )
+        .below_banner()
     };
     {
         let head = head.clone();
@@ -254,7 +255,8 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
             let win = win.clone();
             move |b, (online, known)| summary_rows(&win, b, Some((online, known)))
         },
-    );
+    )
+    .below_banner();
     body.append(clients.widget());
     {
         let slow = slow.clone();
