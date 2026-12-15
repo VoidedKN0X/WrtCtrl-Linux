@@ -170,3 +170,5 @@ textview.ctrl-text, textview.ctrl-text text { background: var(--card-bg-color); 
 .ctrl-tabbar.solid { background: var(--ctrl-highest); }
 /* What the floating bars blur is drawn on the page background, like Haze's backgroundColor. */
 .ctrl-blur-source { background-color: var(--window-bg-color); }
+/* Toasts over the floating tab bar's height while the tabs show. */
+toastoverlay.above-bar > toast { margin-bottom: 84px; }

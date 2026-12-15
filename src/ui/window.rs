@@ -96,10 +96,21 @@ impl Window {
     pub fn pop(&self) {
         self.0.nav.pop();
     }
+    /// Shows a toast, above the floating tab bar when the tabs show (Android's snackbar sits over
+    /// the bottom bar).
+    fn show_toast(&self, toast: adw::Toast) {
+        let tabs = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
+        if tabs {
+            self.0.toasts.add_css_class("above-bar");
+        } else {
+            self.0.toasts.remove_css_class("above-bar");
+        }
+        self.0.toasts.add_toast(toast);
+    }
     pub fn toast(&self, t: &str) {
         let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
         toast.set_timeout(4);
-        self.0.toasts.add_toast(toast);
+        self.show_toast(toast);
     }
     /// A toast with an Undo button (a snackbar with an action); `on_undo` runs when it's tapped.
     pub fn toast_undo(&self, text: &str, on_undo: impl Fn() + 'static) {
@@ -107,7 +118,7 @@ impl Window {
         toast.set_timeout(8);
         toast.set_button_label(Some(crate::i18n::t("Undo")));
         toast.connect_button_clicked(move |_| on_undo());
-        self.0.toasts.add_toast(toast);
+        self.show_toast(toast);
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
         self.0.tabs.replace(s);
