@@ -41,6 +41,9 @@ pub struct Prefs {
     pub background_checks: bool,
     /// Background checks are on.
     pub notify_polling: bool,
+    /// "Run in the background": WrtCtrl keeps checking after its window closes and starts at login
+    /// (NtfyCtrl may wake it). Off: notifications only while it's open.
+    pub run_in_background: bool,
     /// Minutes between background checks: 15, 30, 60 or 120.
     pub notify_interval: u32,
     /// Check right away when ntfy pushes.
@@ -68,6 +71,7 @@ impl Default for Prefs {
             lock_timeout: "IMMEDIATELY".into(),
             background_checks: false,
             notify_polling: false,
+            run_in_background: true,
             notify_interval: 15,
             notify_push: false,
             notify_disabled: BTreeSet::new(),

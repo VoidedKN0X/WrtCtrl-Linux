@@ -224,7 +224,7 @@ impl Pad {
         }
         // Testing hook: WRTCTRL_TEST_PIN types the PIN on the pad (a few times at most), so tests
         // never need keystrokes that could land in another app.
-        if let Ok(pin) = std::env::var("WRTCTRL_TEST_PIN") {
+        if let Ok(pin) = crate::test_env("WRTCTRL_TEST_PIN") {
             let (me, changed) = (self.clone(), changed.clone());
             let left = Cell::new(4);
             glib::timeout_add_local(std::time::Duration::from_millis(1500), move || {

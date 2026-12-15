@@ -463,7 +463,7 @@ fn ring(fraction: f64) -> gtk::Widget {
     });
     // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
     // Compose's blur(14.dp) (glow.rs).
-    let glow = crate::ui::glow::Glow::new(&area, 14.0, move |cr, w, h| {
+    let glow = crate::ui::glow::Glow::new(&crate::ui::flat::Flat::new(&area), 14.0, move |cr, w, h| {
         let sweep = sg.get() * std::f64::consts::TAU;
         if sweep <= 0.0 {
             return;
@@ -487,7 +487,8 @@ fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<
     c.add_css_class("ctrl-card");
     c.set_hexpand(true);
     c.append(&widgets::label(label));
-    let v = gtk::Label::builder().label(value).xalign(0.0).css_classes(["stat-value"]).build();
+    // May shorten only when a large text size leaves too little room for three cards.
+    let v = gtk::Label::builder().label(value).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["stat-value"]).build();
     if let Some(wp) = warn {
         match parts::usage_class(fraction, wp) {
             "error" => v.add_css_class("error-text"),
@@ -692,7 +693,7 @@ fn summary_rows(win: &Window, b: &gtk::Box, clients: Option<(usize, usize)>) {
     let row = |title: &str, value: String, target: &'static str| {
         let r = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         r.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
-        r.append(&gtk::Label::builder().label(value.to_uppercase()).css_classes(["status-text", "muted"]).build());
+        r.append(&gtk::Label::builder().label(value.to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["status-text", "muted"]).build());
         r.append(&gtk::Image::from_icon_name("go-next-symbolic"));
         let btn = gtk::Button::builder().child(&r).css_classes(["flat", "ov-guests-button"]).build();
         let w = win.clone();

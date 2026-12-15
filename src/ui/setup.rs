@@ -241,7 +241,7 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
     }
     refresh();
     // For testing on a device: WRTCTRL_TEST_SETUP="address,username,password" fills the form.
-    let test = std::env::var("WRTCTRL_TEST_SETUP").ok();
+    let test = crate::test_env("WRTCTRL_TEST_SETUP").ok();
     if let Some(v) = &test {
         let p: Vec<&str> = v.splitn(3, ',').collect();
         if p.len() == 3 {
@@ -432,7 +432,7 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
     });
     result_box.append(&save);
     stack.set_visible_child_name("result");
-    if std::env::var("WRTCTRL_TEST_SETUP").is_ok() {
+    if crate::test_env("WRTCTRL_TEST_SETUP").is_ok() {
         glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || save.emit_clicked());
     }
 }

@@ -25,14 +25,28 @@ pub const APP_ID: &str = "com.vknxworks.WrtCtrl";
 /// so it never talks to a running WrtCtrl over D-Bus and keeps its own keyring items.
 pub fn app_id() -> &'static str {
     static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-    ID.get_or_init(|| if std::env::var("WRTCTRL_TEST").is_ok_and(|v| v == "1") { "com.vknxworks.WrtCtrl.Test" } else { APP_ID })
+    ID.get_or_init(|| if crate::test_env("WRTCTRL_TEST").is_ok_and(|v| v == "1") { "com.vknxworks.WrtCtrl.Test" } else { APP_ID })
 }
 
 /// Debug output with WRTCTRL_DEBUG set (never anything secret).
 pub fn debug(msg: &str) {
-    if std::env::var_os("WRTCTRL_DEBUG").is_some() {
+    if crate::test_env_os("WRTCTRL_DEBUG").is_some() {
         eprintln!("wrtctrl: {msg}");
     }
+}
+
+
+/// Test runs only (the `testhooks` feature, and unit tests): an environment hook. Release builds
+/// never read these (and don't contain their names).
+#[allow(dead_code)]
+pub fn test_env(name: &str) -> Result<String, std::env::VarError> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var(name) } else { Err(std::env::VarError::NotPresent) }
+}
+
+/// [test_env] for `var_os`.
+#[allow(dead_code)]
+pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var_os(name) } else { None }
 }
 
 fn main() -> gtk::glib::ExitCode {
@@ -47,6 +61,11 @@ fn main() -> gtk::glib::ExitCode {
         let p = data::prefs::load();
         // The vendor list is unpacked once, in the background, before the Clients tab needs it.
         std::thread::spawn(data::oui::warm);
+        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        #[cfg(feature = "testhooks")]
+        if let (Some(s), Some(st)) = (crate::test_env("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
+            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
+        }
         theme::init("/com/vknxworks/WrtCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
@@ -98,7 +117,8 @@ fn main() -> gtk::glib::ExitCode {
 fn activate(app: &adw::Application, show: bool) {
     // Started at login while NtfyCtrl does the background work: start-up already handed over
     // (registration up to date, own autostart entry gone); nothing more to do.
-    if !show && ui::window::Window::current().is_none() && ntfyctrl::in_use() {
+    // Same with "Run in the background" off (start-up removed the autostart entry): end.
+    if !show && ui::window::Window::current().is_none() && (ntfyctrl::in_use() || !data::prefs::load().run_in_background) {
         return;
     }
     if let Some(w) = ui::window::Window::current() {
@@ -107,11 +127,9 @@ fn activate(app: &adw::Application, show: bool) {
         }
         return;
     }
+    // notify::apply holds the app while it keeps running with the window closed (and lets go when
+    // that's turned off, so the process ends with its window).
     let win = ui::window::Window::new(app);
-    if notify::keeps_running() {
-        // Keep running (and checking) with the window closed.
-        std::mem::forget(app.hold());
-    }
     win.start();
     if show {
         win.present();

@@ -414,7 +414,7 @@ pub fn copy(win: &Window, text: &str) {
 
 /// Opens a web link in the browser.
 pub fn open_url(win: &Window, url: &str) {
-    if std::env::var_os("WRTCTRL_TEST_LOOPBACK").is_some() {
+    if crate::test_env_os("WRTCTRL_TEST_LOOPBACK").is_some() {
         return;
     }
     crate::ui::lock::expect_return();

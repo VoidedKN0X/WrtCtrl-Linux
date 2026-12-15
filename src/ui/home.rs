@@ -157,20 +157,21 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                 c = ch.next_sibling();
             }
         }
-        if let Some(w) = w.upgrade() {
-            redraw(w.upcast_ref());
-        }
+        let Some(w) = w.upgrade() else { return false };
+        redraw(w.upcast_ref());
+        true
     });
     // For checking screens on a device: WRTCTRL_TAB=clients, WRTCTRL_PAGE=you|settings|client/<mac>|…
-    if let Ok(t) = std::env::var("WRTCTRL_TAB") {
+    if let Ok(t) = crate::test_env("WRTCTRL_TAB") {
         stack.set_visible_child_name(&t);
     }
-    if let Ok(p) = std::env::var("WRTCTRL_PAGE") {
+    if let Ok(p) = crate::test_env("WRTCTRL_PAGE") {
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::open_target(&w, &p));
     }
     // WRTCTRL_TEST_FRAMES=12 (testhooks builds): after 12 s, scrolls the open tab's list for 4 s and prints
     // the frame times.
+    #[cfg(feature = "testhooks")]
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "WRTCTRL_TEST_FRAMES");
     adw::NavigationPage::builder().title("WrtCtrl").tag("home").child(&overlay).build()

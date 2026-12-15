@@ -147,7 +147,7 @@ thread_local! {
     static CHOICE: RefCell<String> = const { RefCell::new(String::new()) };
     static PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
     static CURRENT: Cell<Option<Palette>> = const { Cell::new(None) };
-    static LISTENERS: RefCell<Vec<Box<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
+    static LISTENERS: RefCell<Vec<Box<dyn Fn() -> bool>>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The seed: the system accent when "Colour from wallpaper" is on and the desktop has one.
@@ -169,7 +169,8 @@ pub fn palette() -> Palette {
 }
 
 /// Runs [f] whenever the palette changes (light/dark, accent, options).
-pub fn on_change(f: impl Fn() + 'static) {
+/// `f` runs after every palette change while it returns true (false: its widget is gone).
+pub fn on_change(f: impl Fn() -> bool + 'static) {
     LISTENERS.with(|l| l.borrow_mut().push(Box::new(f)));
 }
 
@@ -287,7 +288,14 @@ fn load_palette() {
         gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
         p.replace(Some(provider));
     });
-    LISTENERS.with(|l| l.borrow().iter().for_each(|f| f()));
+    // Taken out while they run, so a listener may add another (a page built anew) without a panic.
+    let mut list = LISTENERS.with(|l| l.take());
+    list.retain(|f| f());
+    LISTENERS.with(|l| {
+        let added = l.take();
+        list.extend(added);
+        l.replace(list);
+    });
 }
 
 /// Call once at startup with the GResource prefix holding the CSS rules.

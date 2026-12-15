@@ -552,7 +552,7 @@ where
                 status.append(&gtk::Label::builder().label(crate::ui::util::router_error(&e)).xalign(0.0).wrap(true).css_classes(["error-text"]).build());
             }
         }
-        if let Some(f) = feed.borrow().as_ref() {
+        if let Some(f) = { let c = feed.borrow().clone(); c } {
             f.refresh();
         }
     });

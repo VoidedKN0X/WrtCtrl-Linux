@@ -73,6 +73,13 @@ impl Window {
     }
     pub fn push(&self, p: &adw::NavigationPage) {
         self.0.nav.push(p);
+        // A new screen never starts with a text field focused (that pops up the on-screen keyboard).
+        let w = self.0.win.clone();
+        gtk::glib::idle_add_local_once(move || {
+            if GtkWindowExt::focus(&w).is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::TextView>()) {
+                GtkWindowExt::set_focus(&w, None::<&gtk::Widget>);
+            }
+        });
     }
     pub fn pop(&self) {
         self.0.nav.pop();
@@ -117,7 +124,7 @@ impl Window {
         });
         crate::ui::lock::start_confirm_channel();
         crate::ui::apply::start(self);
-        if std::env::var("WRTCTRL_DEBUG").as_deref() == Ok("size") {
+        if crate::test_env("WRTCTRL_DEBUG").as_deref() == Ok("size") {
             let w = self.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_secs(4), move || w.report_wide());
         }
@@ -143,6 +150,13 @@ impl Window {
             if min > 360 && !child_wide {
                 let text = w.downcast_ref::<gtk::Label>().map(|l| l.label().to_string()).unwrap_or_default();
                 out.push(format!("{} {} min={} {:?} {}", depth, w.type_().name(), min, w.css_classes(), text));
+                let mut c = w.first_child();
+                while let Some(ch) = c {
+                    let (m, _, _, _) = ch.measure(gtk::Orientation::Horizontal, -1);
+                    let lt = ch.downcast_ref::<gtk::Label>().map(|l| l.label().to_string()).unwrap_or_default();
+                    out.push(format!("   - {} min={} {:?} {}", ch.type_().name(), m, ch.css_classes(), lt));
+                    c = ch.next_sibling();
+                }
             }
             min > 360
         }

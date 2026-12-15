@@ -75,6 +75,17 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
     }
     body.append(&g.root);
 
+    // --- Run in the background (the window closed: checks, push, NtfyCtrl's wake-ups) ---
+    let g = Group::new(None).with_footer(t("Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open."));
+    {
+        let r = rebuild.clone();
+        g.add(&widgets::switch_row(t("Run in the background"), Some(t("Keeps WrtCtrl running after you close it, and starts it when you log in")), Some("alarm-symbolic"), s.run_in_background, move |on| {
+            update(|p| p.run_in_background = on);
+            r();
+        }));
+    }
+    body.append(&g.root);
+
     // --- Push ---
     let push = Group::new(Some(t("Push through ntfy"))).with_footer(t("A push is only a wake-up call: WrtCtrl ignores what it says and checks your routers, at most once a minute. See the README for hotplug scripts that push on WAN changes and new DHCP leases."));
     {

@@ -353,33 +353,17 @@ uclient-fetch -q -O /dev/null --post-data="lease" "$PUSH"
 
 A push is only a wake-up call: WrtCtrl ignores what it says and checks your routers, at most once a
 minute. With notifications on, WrtCtrl keeps running with its window closed and starts when you log
-in (an autostart entry with `--background`).
+in (an autostart entry with `--background`). Turn **Run in the background** off (Notifications) and WrtCtrl ends with its window and doesn't start at login (notifications only while it's open).
 
-## Build
+## License
 
-```sh
-scripts/make-sysroot.sh                          # once: the phone's libraries (Alpine aarch64)
-scripts/build-phone.sh --release                 # cross-build for the phone
-PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
-scripts/make-release.sh                          # the release tarball
-cargo build && cargo test                        # quick check on a computer
-```
-
-For checking screens on a device: `WRTCTRL_TAB=clients`, `WRTCTRL_PAGE=you|settings|client/<mac>|wifi|…`,
-`WRTCTRL_TEST_SETUP=address,username,password`, `WRTCTRL_TEST_PIN=<pin>` (types the PIN on the pad), and
-`WRTCTRL_TEST_LOOPBACK=1`, which refuses every connection that isn't to 127.0.0.x, so tests against a
-local mock of the ubus API can never reach a real router, and `WRTCTRL_TEST=1`, which runs WrtCtrl under
-its own app id (`com.vknxworks.WrtCtrl.Test`) with its own keyring items, so a test instance never talks
-to a running WrtCtrl. In builds with the `testhooks` feature, `WRTCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
-
-Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <WrtCtrl>/app/src/main/res`
-(with `data/i18n/manual-*.json` for the Linux-only wording).
-
-License: GPL-3.0-only, like WrtCtrl. The bundled vendor list is from
+GPL-3.0-only, like WrtCtrl. The bundled vendor list is from
 [oui-data](https://github.com/silverwind/oui-data) (BSD-2-Clause, see `data/oui/LICENSE-oui-data.txt`).
 WrtCtrl is an independent app and isn't made by or affiliated with the OpenWrt project.
 
-Not possible on Phosh: **Hide in screenshots**, **Hide in recent apps** and keeping the sign-in,
+## Not possible on Phosh
+
+**Hide in screenshots**, **Hide in recent apps** and keeping the sign-in,
 Wi-Fi password, PIN and push address screens out of screenshots (apps can't hide themselves from
 screenshots or the app switcher there; the two switches are still kept in exported settings files),
 hiding other apps' floating windows over confirmations (Phosh has none), marking a copied push address
@@ -395,3 +379,7 @@ subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers a
 (libadwaita's system accent) the same way Android does from its own colour.
 **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the light and
 dark tile with the theme, and Phosh has no themed (monochrome) icons.
+
+## Development
+
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).

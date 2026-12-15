@@ -365,7 +365,8 @@ fn changed() {
 
 /// Whether WrtCtrl keeps running with the window closed (notifications on).
 pub fn keeps_running() -> bool {
-    prefs::load().notifications_in_use() && !crate::ntfyctrl::in_use()
+    let p = prefs::load();
+    p.notifications_in_use() && p.run_in_background && !crate::ntfyctrl::in_use()
 }
 
 /// Whether a check is running now.
@@ -554,7 +555,7 @@ fn subscribe(url: String) -> async_channel::Receiver<PushEvent> {
 pub fn apply() {
     let p = prefs::load();
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
-    if crate::ntfyctrl::in_use() {
+    if p.run_in_background && crate::ntfyctrl::in_use() {
         // NtfyCtrl listens and keeps the time; WrtCtrl only checks when it's woken.
         if let Some((_, id)) = TIMER.with(|t| t.borrow_mut().take()) {
             id.remove();
@@ -591,7 +592,9 @@ pub fn apply() {
         PUSH.with(|x| x.replace(None));
         PUSH_STATE.with(|x| x.set(PushState::Off));
     }
-    let on = p.notifications_in_use();
+    // "Run in the background" off: checks only while the window is open; nothing keeps WrtCtrl
+    // running or starts it.
+    let on = p.notifications_in_use() && p.run_in_background;
     HELD.with(|h| {
         let mut h = h.borrow_mut();
         if on && h.is_none() {
@@ -611,7 +614,7 @@ fn set_autostart(on: bool) {
         let _ = std::fs::remove_file(file);
         return;
     }
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "wrtctrl".into());
+    let exe = installed_exe("wrtctrl");
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(file, format!("[Desktop Entry]\nType=Application\nName=WrtCtrl (notifications)\nComment=Checks your OpenWrt routers and tells you when something happens\nExec={exe} --background\nIcon=com.vknxworks.WrtCtrl\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"));
 }
@@ -626,5 +629,21 @@ pub fn start(app: &adw::Application) {
     if prefs::load().notify_polling && !crate::ntfyctrl::in_use() {
         // A first check soon after start (login), so nothing waits for the first interval.
         glib::timeout_add_seconds_local_once(20, check_now);
+    }
+}
+
+/// The path to start this app by (autostart entry): the running binary's, without the " (deleted)"
+/// Linux adds to /proc/self/exe while an update replaces the file; if that file is gone, the
+/// installed one in ~/.local/bin, or just the program's name.
+fn installed_exe(name: &str) -> String {
+    let exe = std::env::current_exe().ok().map(|p| p.display().to_string()).unwrap_or_default();
+    let exe = exe.trim_end_matches(" (deleted)").to_string();
+    let local = gtk::glib::home_dir().join(".local/bin").join(name);
+    if !exe.is_empty() && std::path::Path::new(&exe).is_file() {
+        exe
+    } else if local.is_file() {
+        local.display().to_string()
+    } else {
+        name.to_string()
     }
 }

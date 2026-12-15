@@ -25,5 +25,8 @@
 "{n} hour ago": "{n} uur geleden",
 "{n} hours ago": "{n} uur geleden",
 "{n} minute ago": "{n} minuut geleden",
-"{n} minutes ago": "{n} minuten geleden"
+"{n} minutes ago": "{n} minuten geleden",
+"Run in the background": "Op de achtergrond draaien",
+"Keeps WrtCtrl running after you close it, and starts it when you log in": "Houdt WrtCtrl actief nadat je het sluit en start het wanneer je inlogt",
+"Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open.": "Uit: WrtCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus je krijgt alleen meldingen terwijl het open is."
 }

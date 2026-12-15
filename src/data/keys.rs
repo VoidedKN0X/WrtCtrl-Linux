@@ -71,11 +71,18 @@ enum Found {
     Error,
 }
 
+/// The keyring, unlocked; None when it can't be opened within 15 s (no Secret Service, an unlock
+/// prompt nobody answers), so nothing waits on it for ever.
 async fn open_keyring() -> Option<oo7::Keyring> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    // A keyring that stays locked can't tell whether it holds the key: that's an error, not "none".
-    kr.unlock().await.ok()?;
-    Some(kr)
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let kr = oo7::Keyring::new().await.ok()?;
+        // A keyring that stays locked can't tell whether it holds the key: that's an error, not "none".
+        kr.unlock().await.ok()?;
+        Some(kr)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 async fn fetch(kind: &'static str) -> Found {
@@ -105,7 +112,7 @@ async fn store(kind: &'static str, key: [u8; 32]) -> bool {
 /// The key `kind`; with `create`, one is made (and stored) when the keyring answered and has none.
 /// Blocking (D-Bus): call it on a worker thread where you can.
 pub fn get(kind: &'static str, create: bool) -> Result<[u8; 32], KeyErr> {
-    if std::env::var_os("WRTCTRL_NO_KEYRING").is_some() {
+    if crate::test_env_os("WRTCTRL_NO_KEYRING").is_some() {
         return Err(KeyErr::Keyring);
     }
     let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
@@ -147,7 +154,7 @@ pub fn forget_cached(kind: &'static str) {
 
 /// Deletes the key `kind` (turning the app lock or fingerprint unlock off).
 pub fn delete(kind: &'static str) {
-    if std::env::var_os("WRTCTRL_NO_KEYRING").is_some() {
+    if crate::test_env_os("WRTCTRL_NO_KEYRING").is_some() {
         return;
     }
     let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());

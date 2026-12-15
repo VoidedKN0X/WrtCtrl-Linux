@@ -720,5 +720,8 @@
 "{router}: {n} package updates": "{router}: {n} Paketupdates",
 "• nlbwmon (System › Packages, or apk add nlbwmon) for totals per day or month, or\n• permission for LuCI's connection list (\"luci\": [\"getConntrackList\"] in WrtCtrl's permission file) for a live rate.\nThe README's permission file has both. After changing it, run /etc/init.d/rpcd restart and sign in again.": "• nlbwmon (System › Pakete, oder apk add nlbwmon) für Summen pro Tag oder Monat, oder\n• das Recht auf die Verbindungsliste von LuCI (\"luci\": [\"getConntrackList\"] in der Rechtedatei von WrtCtrl) für eine Live-Rate.\nDie Rechtedatei im README enthält beides. Führe nach einer Änderung /etc/init.d/rpcd restart aus und melde dich neu an.",
 "■ Download": "■ Download",
-"■ Upload": "■ Upload"
+"■ Upload": "■ Upload",
+"Run in the background": "Im Hintergrund ausführen",
+"Keeps WrtCtrl running after you close it, and starts it when you log in": "Lässt WrtCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung",
+"Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open.": "Aus: WrtCtrl endet beim Schließen und startet nicht bei der Anmeldung, du wirst also nur benachrichtigt, solange es geöffnet ist."
 }

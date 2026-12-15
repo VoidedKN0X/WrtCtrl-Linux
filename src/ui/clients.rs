@@ -255,7 +255,7 @@ fn client_row(win: &Window, c: &NetClient) -> adw::ActionRow {
         Link::Wired => t("Wired").into(),
         Link::Offline => t("Offline").into(),
     };
-    r.add_suffix(&gtk::Label::builder().label(status.to_uppercase()).css_classes(["status-text", if c.online() { "accent-text" } else { "muted" }]).build());
+    r.add_suffix(&gtk::Label::builder().label(status.to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["status-text", if c.online() { "accent-text" } else { "muted" }]).build());
     let (w, mac) = (win.clone(), c.mac.clone());
     r.connect_activated(move |_| open_client(&w, &mac));
     r
@@ -889,7 +889,7 @@ fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &
         move |ok| {
             refresh_page();
             BLOCKED_FEED.with(|b| {
-                if let Some(f) = b.borrow().as_ref() {
+                if let Some(f) = { let c = b.borrow().clone(); c } {
                     f.refresh();
                 }
             });
@@ -907,7 +907,7 @@ fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &
                         |_| {
                             refresh_page();
                             BLOCKED_FEED.with(|b| {
-                                if let Some(f) = b.borrow().as_ref() {
+                                if let Some(f) = { let c = b.borrow().clone(); c } {
                                     f.refresh();
                                 }
                             });

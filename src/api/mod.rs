@@ -308,7 +308,7 @@ pub async fn login(http: &reqwest::Client, base: &str, username: &str, password:
 /// Testing guard: with WRTCTRL_TEST_LOOPBACK set, nothing may go anywhere but 127.0.0.x, so a test
 /// can never reach a real router or anything else on the network.
 pub fn loopback_only_ok(url: &str) -> bool {
-    if std::env::var_os("WRTCTRL_TEST_LOOPBACK").is_none() {
+    if crate::test_env_os("WRTCTRL_TEST_LOOPBACK").is_none() {
         return true;
     }
     url::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.starts_with("127.") || h == "localhost")).unwrap_or(false)
