@@ -1,5 +1,7 @@
 # WrtCtrl for Linux phones
 
+[![Tests](https://github.com/VoidedKN0X/WrtCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/WrtCtrl-Linux/actions/workflows/ci.yml)
+
 A native GTK4/libadwaita version of [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl), the app that
 manages your [OpenWrt](https://openwrt.org) router, for Linux phones (postmarketOS/Alpine, Phosh).
 Written in Rust against the same ubus JSON-RPC API LuCI uses, with the Ctrl series look of the
@@ -364,6 +366,17 @@ uclient-fetch -q -O /dev/null --post-data="lease" "$PUSH"
 A push is only a wake-up call: WrtCtrl ignores what it says and checks your routers, at most once a
 minute. With notifications on, WrtCtrl keeps running with its window closed and starts when you log
 in (an autostart entry with `--background`). Turn **Run in the background** off (Notifications) and WrtCtrl ends with its window and doesn't start at login (notifications only while it's open).
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/WrtCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## License
 
