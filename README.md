@@ -370,7 +370,7 @@ For checking screens on a device: `WRTCTRL_TAB=clients`, `WRTCTRL_PAGE=you|setti
 `WRTCTRL_TEST_LOOPBACK=1`, which refuses every connection that isn't to 127.0.0.x, so tests against a
 local mock of the ubus API can never reach a real router, and `WRTCTRL_TEST=1`, which runs WrtCtrl under
 its own app id (`com.vknxworks.WrtCtrl.Test`) with its own keyring items, so a test instance never talks
-to a running WrtCtrl. `WRTCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<px>` changes its radius (15 by default).
+to a running WrtCtrl. In builds with the `testhooks` feature, `WRTCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0` turns the blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <WrtCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
@@ -394,5 +394,4 @@ subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers a
 (Material You), so WrtCtrl works its tones out from the accent colour chosen in the phone's settings
 (libadwaita's system accent) the same way Android does from its own colour.
 **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the light and
-dark tile with the theme, and Phosh has no themed (monochrome) icons. **The ring's glow** is drawn as soft
-wide strokes, as GTK has no blur for drawn shapes.
+dark tile with the theme, and Phosh has no themed (monochrome) icons.
