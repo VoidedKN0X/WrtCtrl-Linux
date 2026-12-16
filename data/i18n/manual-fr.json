@@ -28,5 +28,6 @@
 "{n} minutes ago": "il y a {n} minutes",
 "Run in the background": "Exécuter en arrière-plan",
 "Keeps WrtCtrl running after you close it, and starts it when you log in": "Garde WrtCtrl actif après sa fermeture et le lance à la connexion",
-"Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open.": "Désactivé : WrtCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; vous n'êtes donc averti que lorsqu'il est ouvert."
+"Off: WrtCtrl stops when you close it and doesn't start when you log in, so you're only notified while it's open.": "Désactivé : WrtCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; vous n'êtes donc averti que lorsqu'il est ouvert.",
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Le HTTP non chiffré n'est autorisé que pour les adresses de votre propre réseau ou VPN. Utilisez https:// pour ce serveur."
 }

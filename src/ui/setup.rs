@@ -279,6 +279,11 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
             let Some(base) = address::normalize(&addr.text()) else { return };
             let host = host_of(&base);
             if !address::is_https(&base) && !routers::http_allowed(&base) {
+                // A new router over plain HTTP only on your own network or VPN (a saved one stays).
+                if crate::nethost::public_plain_http(&base) {
+                    (show_error)(Some(t(crate::nethost::REFUSED).to_string()));
+                    return;
+                }
                 (show_error)(None);
                 let (b2, c2) = (base.clone(), connect_fn2.clone());
                 let d = adw::AlertDialog::new(Some(t("Use an unencrypted connection?")), Some(&f("{a0} is an http:// address. Then your router password, your session and everything WrtCtrl shows and changes are sent unencrypted, and anyone on the network can read them. That's fine on your home network or a VPN, but risky anywhere else. WrtCtrl only uses HTTP for this address.", &[("a0", &host)])));

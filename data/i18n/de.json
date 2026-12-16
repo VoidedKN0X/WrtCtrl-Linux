@@ -723,5 +723,6 @@
 "{router}: {n} package updates": "{router}: {n} Paketupdates",
 "• nlbwmon (System › Packages, or apk add nlbwmon) for totals per day or month, or\n• permission for LuCI's connection list (\"luci\": [\"getConntrackList\"] in WrtCtrl's permission file) for a live rate.\nThe README's permission file has both. After changing it, run /etc/init.d/rpcd restart and sign in again.": "• nlbwmon (System › Pakete, oder apk add nlbwmon) für Summen pro Tag oder Monat, oder\n• das Recht auf die Verbindungsliste von LuCI (\"luci\": [\"getConntrackList\"] in der Rechtedatei von WrtCtrl) für eine Live-Rate.\nDie Rechtedatei im README enthält beides. Führe nach einer Änderung /etc/init.d/rpcd restart aus und melde dich neu an.",
 "■ Download": "■ Download",
-"■ Upload": "■ Upload"
+"■ Upload": "■ Upload",
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server."
 }
