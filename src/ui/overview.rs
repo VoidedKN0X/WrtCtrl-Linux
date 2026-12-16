@@ -453,16 +453,19 @@ fn ring(fraction: f64) -> gtk::Widget {
             let _ = cr.stroke();
         }
     });
-    // Moves like the Android ring (tween 900 ms).
-    let a2 = area.clone();
-    let begin = std::time::Instant::now();
-    area.add_tick_callback(move |_, _| {
-        let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
-        let eased = 1.0 - (1.0 - p).powi(3);
-        shown.set(from + (target - from) * eased);
-        a2.queue_draw();
-        if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
-    });
+    // Moves like the Android ring (tween 900 ms); a reading that didn't change (the overview is built
+    // again every 2 seconds) draws once instead of 0.9 s of frames.
+    if (target - from).abs() > f64::EPSILON {
+        let a2 = area.clone();
+        let begin = std::time::Instant::now();
+        area.add_tick_callback(move |_, _| {
+            let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
+            let eased = 1.0 - (1.0 - p).powi(3);
+            shown.set(from + (target - from) * eased);
+            a2.queue_draw();
+            if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
+        });
+    }
     // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
     // Compose's blur(14.dp) (glow.rs).
     let glow = crate::ui::glow::Glow::new(&crate::ui::flat::Flat::new(&area), 14.0, move |cr, w, h| {
