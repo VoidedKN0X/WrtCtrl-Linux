@@ -7,6 +7,10 @@ manages your [OpenWrt](https://openwrt.org) router, for Linux phones (postmarket
 Written in Rust against the same ubus JSON-RPC API LuCI uses, with the Ctrl series look of the
 Android app. No Android runtime, no emulation, no web view.
 
+## Screenshots
+
+<p><img src="data/screenshots/1-overview.png" width="200" alt="Your OpenWrt router at a glance"> <img src="data/screenshots/2-clients.png" width="200" alt="Clients on your network"> <img src="data/screenshots/3-network.png" width="200" alt="Network settings"></p>
+
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:

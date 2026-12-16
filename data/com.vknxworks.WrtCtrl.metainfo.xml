@@ -21,6 +21,24 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.WrtCtrl.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your OpenWrt router at a glance</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/WrtCtrl-Linux/main/data/screenshots/1-overview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Clients on your network</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/WrtCtrl-Linux/main/data/screenshots/2-clients.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Network settings</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/WrtCtrl-Linux/main/data/screenshots/3-network.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>System</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/WrtCtrl-Linux/main/data/screenshots/4-system.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/VoidedKN0X/WrtCtrl-Linux</url>
   <url type="bugtracker">https://github.com/VoidedKN0X/WrtCtrl-Linux/issues</url>
   <url type="vcs-browser">https://github.com/VoidedKN0X/WrtCtrl-Linux</url>
