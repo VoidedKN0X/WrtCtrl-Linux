@@ -1,6 +1,6 @@
 # WrtCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/WrtCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/WrtCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/WrtCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/WrtCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/WrtCtrl-Linux?label=release)](https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 A native GTK4/libadwaita version of [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl), the app that
 manages your [OpenWrt](https://openwrt.org) router, for Linux phones (postmarketOS/Alpine, Phosh).
@@ -10,33 +10,6 @@ Android app. No Android runtime, no emulation, no web view.
 ## Screenshots
 
 <p><img src="data/screenshots/1-overview.png" width="200" alt="Your OpenWrt router at a glance"> <img src="data/screenshots/2-clients.png" width="200" alt="Clients on your network"> <img src="data/screenshots/3-network.png" width="200" alt="Network settings"></p>
-
-## Install on your phone (postmarketOS / Alpine, aarch64)
-
-**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
-
-```sh
-sudo apk add wrtctrl
-```
-
-It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
-
-**Or by hand, from a release:**
-
-Download `WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
-[latest release](https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/latest), then on the phone:
-
-```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring
-tar xzf WrtCtrl-Linux-*-aarch64-alpine.tar.gz && cd WrtCtrl-Linux-*-aarch64-alpine
-sh install.sh
-```
-
-Open WrtCtrl and enter your router's address, like `192.168.1.1` (without a scheme WrtCtrl uses
-plain HTTP on port 80, how OpenWrt serves LuCI; it asks before the first unencrypted connection) or
-`https://router.lan`. Sign in with the rpcd login (see below). With HTTPS and the router's
-self-signed certificate, compare the fingerprint WrtCtrl shows with
-`openssl x509 -in /etc/uhttpd.crt -noout -fingerprint -sha256` on the router, then tap **Trust**.
 
 ## Features
 
@@ -104,6 +77,44 @@ Everything WrtCtrl for Android does, on a Linux phone:
   tab bar solid. Switches and tabs tick through feedbackd. The system fonts only. A tablet layout, and
   English, Dutch, French and German following the phone's language.
 - **A hidden easter egg** on the Wi-Fi screen.
+
+## Install on your phone (postmarketOS / Alpine, aarch64)
+
+**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
+
+```sh
+sudo apk add wrtctrl
+```
+
+It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
+
+**Or by hand, from a release:**
+
+Download `WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
+[latest release](https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/latest), then on the phone:
+
+```sh
+sudo apk add gtk4.0 libadwaita gnome-keyring
+tar xzf WrtCtrl-Linux-*-aarch64-alpine.tar.gz && cd WrtCtrl-Linux-*-aarch64-alpine
+sh install.sh
+```
+
+Open WrtCtrl and enter your router's address, like `192.168.1.1` (without a scheme WrtCtrl uses
+plain HTTP on port 80, how OpenWrt serves LuCI; it asks before the first unencrypted connection) or
+`https://router.lan`. Sign in with the rpcd login (see below). With HTTPS and the router's
+self-signed certificate, compare the fingerprint WrtCtrl shows with
+`openssl x509 -in /etc/uhttpd.crt -noout -fingerprint -sha256` on the router, then tap **Trust**.
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/WrtCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## Recommended router setup
 
@@ -371,16 +382,36 @@ A push is only a wake-up call: WrtCtrl ignores what it says and checks your rout
 minute. With notifications on, WrtCtrl keeps running with its window closed and starts when you log
 in (an autostart entry with `--background`). Turn **Run in the background** off (Notifications) and WrtCtrl ends with its window and doesn't start at login (notifications only while it's open).
 
-## Built by GitHub
+## Privacy
 
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
+WrtCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
 
-**Check a download.** Compare `sha256sum WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify WrtCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/WrtCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/WrtCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## Not possible on Phosh
+
+**Hide in screenshots**, **Hide in recent apps** and keeping the sign-in,
+Wi-Fi password, PIN and push address screens out of screenshots (apps can't hide themselves from
+screenshots or the app switcher there; the two switches are still kept in exported settings files),
+hiding other apps' floating windows over confirmations (Phosh has none), marking a copied push address
+as sensitive for clipboard previews, the Android battery-optimisation rows and the ntfy app's battery
+note (Linux has no per-app battery limits; WrtCtrl keeps running in the background and starts at login
+while background checks are on), the notification permission prompt and notification channels, hiding
+notification text on the lock screen (that's Phosh's own setting), confirming "Forgot PIN?" with the
+phone's screen lock (no such prompt for apps; with a fingerprint enrolled it asks for that), Android's
+app shortcuts menu (the desktop file's actions take their place), and the Android Keystore/StrongBox
+(secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
+subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers apps no wallpaper colours
+(Material You), so WrtCtrl works its tones out from the accent colour chosen in the phone's settings
+(libadwaita's system accent) the same way Android does from its own colour.
+**The app icon** is the Android one on its dark tile: a desktop icon can't switch between the light and
+dark tile with the theme, and Phosh has no themed (monochrome) icons.
+
+## Development
+
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## The Ctrl series
 
@@ -446,26 +477,3 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 GPL-3.0-only, like WrtCtrl. The bundled vendor list is from
 [oui-data](https://github.com/silverwind/oui-data) (BSD-2-Clause, see `data/oui/LICENSE-oui-data.txt`).
 WrtCtrl is an independent app and isn't made by or affiliated with the OpenWrt project.
-
-## Not possible on Phosh
-
-**Hide in screenshots**, **Hide in recent apps** and keeping the sign-in,
-Wi-Fi password, PIN and push address screens out of screenshots (apps can't hide themselves from
-screenshots or the app switcher there; the two switches are still kept in exported settings files),
-hiding other apps' floating windows over confirmations (Phosh has none), marking a copied push address
-as sensitive for clipboard previews, the Android battery-optimisation rows and the ntfy app's battery
-note (Linux has no per-app battery limits; WrtCtrl keeps running in the background and starts at login
-while background checks are on), the notification permission prompt and notification channels, hiding
-notification text on the lock screen (that's Phosh's own setting), confirming "Forgot PIN?" with the
-phone's screen lock (no such prompt for apps; with a fingerprint enrolled it asks for that), Android's
-app shortcuts menu (the desktop file's actions take their place), and the Android Keystore/StrongBox
-(secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
-subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers apps no wallpaper colours
-(Material You), so WrtCtrl works its tones out from the accent colour chosen in the phone's settings
-(libadwaita's system accent) the same way Android does from its own colour.
-**The app icon** is the Android one on its dark tile: a desktop icon can't switch between the light and
-dark tile with the theme, and Phosh has no themed (monochrome) icons.
-
-## Development
-
-Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
