@@ -39,6 +39,10 @@ fn hostname() -> String {
     a.board.map(|b| b.hostname).filter(|h| !h.is_empty()).or_else(|| r.as_ref().map(|r| r.hostname.clone()).filter(|h| !h.is_empty())).or_else(|| r.map(|r| r.name)).unwrap_or_default()
 }
 
+pub fn open_history(win: &Window) {
+    crate::ui::history::open(win, hostname());
+}
+
 thread_local! {
     /// The firmware check's result for the router it was made for.
     static FIRMWARE: RefCell<Option<(String, Result<FirmwareCheck, String>)>> = const { RefCell::new(None) };
@@ -59,6 +63,13 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
         let w = win.clone();
         g.add(&widgets::nav_row(title, Some(sub), Some(icon), move || open(&w)));
     }
+    // Only when collectd is installed (known once the optional packages have been looked up).
+    let history = {
+        let w = win.clone();
+        widgets::nav_row(t("History"), Some(t("Graphs of the past hour up to a year")), Some("wrtctrl-chart-symbolic"), move || open_history(&w))
+    };
+    history.set_visible(false);
+    g.add(&history);
     body.append(&g.root);
     let rest = gtk::Box::new(gtk::Orientation::Vertical, 0);
     body.append(&rest);
@@ -69,8 +80,9 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     };
     RENDER.with(|r| r.replace(Some(render.clone())));
     let feed = {
-        let (optional, render) = (optional.clone(), render.clone());
+        let (optional, render, history) = (optional.clone(), render.clone(), history.clone());
         Feed::new(0, |c| async move { Ok(c.installed_optional().await) }, move |_, list| {
+            history.set_visible(list.contains(&OptionalPackage::Collectd));
             optional.replace(Some(list));
             render();
         })
@@ -83,8 +95,9 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
         session::watch_access(&rest, move || r());
     }
     {
-        let (r, o) = (render.clone(), optional.clone());
+        let (r, o, history) = (render.clone(), optional.clone(), history.clone());
         session::watch_active(&rest, move || {
+            history.set_visible(false);
             o.replace(None);
             r();
         });

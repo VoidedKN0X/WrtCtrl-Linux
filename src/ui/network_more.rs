@@ -68,8 +68,23 @@ fn rule_summary(r: &UciSection) -> String {
     out.join(" · ")
 }
 
+/// The zones' names, and those of them that face the internet (the ones that masquerade).
+fn zone_names(all: &[UciSection]) -> (Vec<String>, Vec<String>) {
+    let name = |z: &UciSection| if z.opt("name").is_empty() { z.name.clone() } else { z.opt("name") };
+    let zones: Vec<&UciSection> = all.iter().filter(|s| s.kind == "zone").collect();
+    (zones.iter().map(|z| name(z)).collect(), zones.iter().filter(|z| z.flag("masq", false)).map(|z| name(z)).collect())
+}
+
+thread_local! {
+    /// What the firewall page last read: the header's Add button starts from its zones.
+    static FIREWALL: std::cell::RefCell<Option<Vec<UciSection>>> = const { std::cell::RefCell::new(None) };
+}
+
 pub fn open_firewall(win: &Window) {
-    let (page, _, _) = feed_screen(win, t("Firewall"), 0, |c| async move { c.uci_get("firewall", None).await }, |b, all: Vec<UciSection>| {
+    FIREWALL.with(|f| f.replace(None));
+    let w = win.clone();
+    let (page, header, _) = feed_screen(win, t("Firewall"), 0, |c| async move { c.uci_get("firewall", None).await }, move |b, all: Vec<UciSection>| {
+        FIREWALL.with(|f| f.replace(Some(all.clone())));
         let can_edit = session::can_change("firewall");
         let policy = |s: &UciSection, d: &str| f("Input {a0} · Output {a1} · Forward {a2}", &[("a0", &s.opt_or("input", d).to_uppercase()), ("a1", &s.opt_or("output", d).to_uppercase()), ("a2", &s.opt_or("forward", d).to_uppercase())]);
         if let Some(d) = all.iter().find(|s| s.kind == "defaults") {
@@ -112,9 +127,202 @@ pub fn open_firewall(win: &Window) {
                 change(what, move |c| async move { c.uci_set("firewall", &section, &vals(&[("enabled", if on { "1" } else { "0" }.into())])).await });
             }));
         }
+        // Rules that block a device belong to Blocked devices and are changed there.
+        let editable: Vec<UciSection> = rules.iter().filter(|r| !crate::api::clients::BlockRules::is_ours(r)).map(|r| (*r).clone()).collect();
+        if can_edit && !editable.is_empty() {
+            let (w2, all2) = (w.clone(), all.clone());
+            g.add(&widgets::nav_row(t("Change or delete a rule"), None, Some("document-edit-symbolic"), move || {
+                let options: Vec<(String, String)> = editable.iter().map(|r| (r.name.clone(), if r.opt("name").is_empty() { r.name.clone() } else { r.opt("name") })).collect();
+                let (w3, all3, editable) = (w2.clone(), all2.clone(), editable.clone());
+                widgets::choose(&w2, t("Change or delete a rule"), None, options, None, move |section: String| {
+                    if let Some(r) = editable.iter().find(|r| r.name == section) {
+                        rule_page(&w3, Some(r.clone()), &all3);
+                    }
+                });
+            }));
+        }
         b.append(&g.root);
-        b.append(&parts::note(if can_edit { t("Switching a rule off or on is applied with rollback: if it cuts your phone off, the router puts the old setting back by itself. Zones are shown, not changed; add or edit rules in LuCI. Rules named “WrtCtrl block …” belong to Blocked devices.") } else { not_allowed() }));
+        b.append(&parts::note(if can_edit { t("Changes are applied with rollback: if one cuts your phone off, the router puts the old settings back by itself. Zones are shown, not changed. Rules named “WrtCtrl block …” belong to Blocked devices.") } else { not_allowed() }));
     });
+    if session::can_change("firewall") {
+        let w = win.clone();
+        header.pack_end(&widgets::icon_button("list-add-symbolic", t("Add traffic rule"), move |_| {
+            // Only once the firewall has been read: a new rule starts from its zones.
+            if let Some(all) = FIREWALL.with(|f| f.borrow().clone()) {
+                rule_page(&w, None, &all);
+            }
+        }));
+    }
+    win.push(&page);
+}
+
+fn target_label(target: &str) -> String {
+    match target {
+        "ACCEPT" => t("Allow").into(),
+        "REJECT" => t("Refuse").into(),
+        "DROP" => t("Drop silently").into(),
+        other => other.to_string(),
+    }
+}
+
+fn proto_choice_label(p: &str) -> String {
+    match p {
+        "tcp udp" => t("TCP + UDP").into(),
+        "all" => t("Any").into(),
+        other => other.to_uppercase(),
+    }
+}
+
+/// One traffic rule on a page of its own: what it's called, what happens, between which zones,
+/// and optionally which addresses and ports. `section` None: a new rule.
+fn rule_page(win: &Window, section: Option<UciSection>, all: &[UciSection]) {
+    use crate::api::rules::{self, Problem, TrafficRule};
+    use std::cell::RefCell;
+    let (zones, outside) = zone_names(all);
+    let initial = match &section {
+        Some(s) => rules::of(s),
+        None => rules::blank(if zones.iter().any(|z| z == "lan") { "lan" } else { zones.first().map(String::as_str).unwrap_or("") }, if zones.iter().any(|z| z == "wan") { "wan" } else { "*" }),
+    };
+    let is_new = section.is_none();
+    let (page, _, body) = parts::screen(if is_new { t("Add traffic rule") } else { t("Change traffic rule") });
+    let rule = Rc::new(RefCell::new(initial.clone()));
+
+    let name = widgets::entry_row(t("Name"), &initial.name);
+    let src_ip = widgets::entry_row(t("Source address (optional)"), &initial.src_ip);
+    let dest_ip = widgets::entry_row(t("Destination address (optional)"), &initial.dest_ip);
+    let port = widgets::entry_row(t("Destination port (optional)"), &initial.dest_port);
+    port.set_input_purpose(gtk::InputPurpose::Digits);
+    let zones_wrong = widgets::text(t("Pick a zone for From or To: a rule from this router to this router does nothing."), &["caption", "error-text", "form-note"]);
+    let internet = widgets::text(t("This lets traffic from the internet in. Be sure that’s what you want."), &["caption", "warning-text", "form-note"]);
+    let port_hint = widgets::text(t("A port (443) or a range (8000-8010)"), &["caption", "dim-label", "form-note"]);
+    let save = widgets::cta(t("Save"), None, |_| {});
+
+    // What the page shows follows the rule: marks, warnings, the port field and Save.
+    let refresh: Rc<dyn Fn()> = {
+        let (rule, initial, outside) = (rule.clone(), initial.clone(), outside.clone());
+        let (name, src_ip, dest_ip, port, zones_wrong, internet, port_hint, save) = (name.clone(), src_ip.clone(), dest_ip.clone(), port.clone(), zones_wrong.clone(), internet.clone(), port_hint.clone(), save.clone());
+        Rc::new(move || {
+            let r = rule.borrow().clone();
+            let p = rules::problems(&r);
+            widgets::mark(&name, !r.name.is_empty() && p.contains(&Problem::Name));
+            widgets::mark(&src_ip, p.contains(&Problem::SrcIp));
+            widgets::mark(&dest_ip, p.contains(&Problem::DestIp));
+            widgets::mark(&port, p.contains(&Problem::Port));
+            let ports = rules::has_ports(&r.proto);
+            port.set_visible(ports);
+            port_hint.set_visible(ports);
+            zones_wrong.set_visible(p.contains(&Problem::Zones));
+            internet.set_visible(rules::lets_the_internet_in(&r, &outside));
+            save.set_sensitive(p.is_empty() && (is_new || r != initial));
+        })
+    };
+    let bind = |e: &adw::EntryRow, set: fn(&mut TrafficRule, String)| {
+        let (rule, refresh) = (rule.clone(), refresh.clone());
+        e.connect_changed(move |e| {
+            set(&mut rule.borrow_mut(), e.text().to_string());
+            refresh();
+        });
+    };
+    bind(&name, |r, v| r.name = v);
+    bind(&src_ip, |r, v| r.src_ip = v);
+    bind(&dest_ip, |r, v| r.dest_ip = v);
+    bind(&port, |r, v| r.dest_port = v);
+
+    let g = Group::new(None);
+    g.add(&name);
+    body.append(&g.root);
+
+    let zone_label = |z: &str| match z {
+        "" => t("this router").to_string(),
+        "*" => t("any zone").to_string(),
+        other => other.to_string(),
+    };
+    // A zone or protocol the rule already has stays on offer, also when it isn't one of the usual ones.
+    let with = |mut list: Vec<String>, extra: &str| {
+        if !list.iter().any(|x| x == extra) {
+            list.push(extra.to_string());
+        }
+        list
+    };
+    let zone_options = |current: &str| -> Vec<(String, String)> {
+        let mut list = vec![String::new()];
+        list.extend(zones.iter().cloned());
+        list.push("*".into());
+        with(list, current).into_iter().map(|z| (z.clone(), zone_label(&z))).collect()
+    };
+    let choice = |title: &str, options: Vec<(String, String)>, selected: String, set: fn(&mut TrafficRule, String)| {
+        let (rule, refresh) = (rule.clone(), refresh.clone());
+        widgets::choice_row(win, title, None, options, selected, move |v: String| {
+            set(&mut rule.borrow_mut(), v);
+            refresh();
+        })
+    };
+    let g = Group::new(None);
+    g.add(&choice(t("What happens"), with(rules::TARGETS.iter().map(|x| x.to_string()).collect(), &initial.target).into_iter().map(|x| (x.clone(), target_label(&x))).collect(), initial.target.clone(), |r, v| r.target = v));
+    g.add(&choice(t("From"), zone_options(&initial.src), initial.src.clone(), |r, v| r.src = v));
+    g.add(&choice(t("To"), zone_options(&initial.dest), initial.dest.clone(), |r, v| r.dest = v));
+    g.add(&choice(t("Protocol"), with(rules::PROTOS.iter().map(|x| x.to_string()).collect(), &initial.proto).into_iter().map(|x| (x.clone(), proto_choice_label(&x))).collect(), initial.proto.clone(), |r, v| r.proto = v));
+    body.append(&g.root);
+    body.append(&zones_wrong);
+
+    let g = Group::new(None);
+    g.add(&src_ip);
+    g.add(&dest_ip);
+    g.add(&port);
+    body.append(&g.root);
+    body.append(&widgets::text(t("An address or a network, like 192.168.0.50 or 192.168.0.0/24"), &["caption", "dim-label", "form-note"]));
+    body.append(&port_hint);
+    body.append(&internet);
+
+    {
+        let (w, rule, section) = (win.clone(), rule.clone(), section.clone());
+        save.connect_clicked(move |_| {
+            let out = rule.borrow().clone();
+            if !rules::problems(&out).is_empty() {
+                return;
+            }
+            let mut values = rules::values(&out);
+            let n = out.name.trim().to_string();
+            w.pop();
+            match section.clone() {
+                None => change(f("Add firewall rule {a0}", &[("a0", &n)]), move |c| async move {
+                    values.push(("enabled".into(), "1".into()));
+                    c.uci_add("firewall", "rule", &values).await.map(|_| ())
+                }),
+                Some(s) => {
+                    let gone = rules::cleared(&out, &s);
+                    change(f("Change firewall rule {a0}", &[("a0", &n)]), move |c| async move {
+                        c.uci_set("firewall", &s.name, &values).await?;
+                        if !gone.is_empty() {
+                            c.uci_delete("firewall", &s.name, &gone).await?;
+                        }
+                        Ok(())
+                    })
+                }
+            }
+        });
+    }
+    save.set_margin_top(18);
+    save.set_margin_start(16);
+    save.set_margin_end(16);
+    body.append(&save);
+    if let Some(s) = section {
+        let shown = if s.opt("name").is_empty() { s.name.clone() } else { s.opt("name") };
+        let w = win.clone();
+        let g = Group::new(None);
+        let del = widgets::button_row(t("Delete rule"), None, Some("user-trash-symbolic"), move || {
+            let (w2, section, shown2) = (w.clone(), s.name.clone(), shown.clone());
+            widgets::confirm(&w, t("Delete rule"), Some(&f("{a0} is removed. Applied with rollback.", &[("a0", &shown)])), t("Remove"), true, move || {
+                let section = section.clone();
+                w2.pop();
+                change(f("Delete firewall rule {a0}", &[("a0", &shown2)]), move |c| async move { c.uci_delete("firewall", &section, &[]).await });
+            });
+        });
+        del.add_css_class("critical-title");
+        g.add(&del);
+        body.append(&g.root);
+    }
+    refresh();
     win.push(&page);
 }
 

@@ -28,13 +28,13 @@ Everything WrtCtrl for Android does, on a Linux phone:
   schedule with start and stop times and weekdays, with undo, and a second confirmation before
   blocking the phone you're using), wake it (Wake-on-LAN with etherwake), your own nickname and
   notes, and **Open in AdCtrl** when AdCtrl is installed. **Blocked devices** lists every device
-  WrtCtrl blocks, with Unblock; WrtCtrl only ever touches its own firewall rules (named
+  WrtCtrl blocks, with Unblock; blocking only ever touches WrtCtrl's own firewall rules (named
   `WrtCtrl block …`).
 - **Network**: Wi-Fi networks (on/off, name and password, and a **QR code** a visitor's phone scans to
   join: made on your phone, shown only when you ask for it) and a **guest network** switch, DHCP leases
   and static leases, **DHCP options** per address pool, **port forwards**, interfaces with their
   traffic counters and restart, the **firewall** (default policies, zones and what they forward to,
-  and traffic rules with an on/off switch each), **local hostnames** (add, edit, remove), and **ping
+  and **traffic rules**: add, change, delete, and switch each on or off), **local hostnames** (add, edit, remove), and **ping
   and traceroute** run from the router.
 - **What your router has, when it has it**: **Tailscale** (state, the devices of your tailnet, and the
   **exit node** the router uses), **WireGuard** (interfaces and peers with their last handshake and
@@ -44,6 +44,9 @@ Everything WrtCtrl for Android does, on a Linux phone:
   or `opkg`), a **firmware check** (the router asks OpenWrt's upgrade server; WrtCtrl never installs
   firmware), installing the optional packages it uses, the system log with search and filters,
   reboot (type the hostname) and **config backups** saved to a file you choose.
+- **History** on the System tab, when `luci-app-statistics` runs on the router: graphs of the
+  processor, load, memory, traffic per interface, temperature, connections and ping over the last
+  hour to year.
 - **Changes that could cut you off are undone automatically**: Wi-Fi, DHCP and firewall changes
   (port forwards, firewall rules, hostnames, DHCP options, WireGuard peers, blocking) are applied with
   OpenWrt's rollback and a 30-second countdown with **Undo now**. If WrtCtrl can't reach the router
@@ -179,6 +182,7 @@ as for the Android app; it holds a read-only profile and an operator profile):
         "file": [
           "read",
           "stat",
+          "list",
           "exec"
         ]
       },
@@ -188,7 +192,8 @@ as for the Android app; it holds a read-only profile and an operator profile):
         "wireless",
         "dhcp",
         "firewall",
-        "ddns"
+        "ddns",
+        "luci_statistics"
       ],
       "file": {
         "/proc/stat": [
@@ -222,6 +227,18 @@ as for the Android app; it holds a read-only profile and an operator profile):
           "exec"
         ],
         "/bin/opkg list-upgradable": [
+          "exec"
+        ],
+        "/usr/bin/rrdtool": [
+          "list"
+        ],
+        "/tmp/rrd": [
+          "list"
+        ],
+        "/tmp/rrd/*": [
+          "list"
+        ],
+        "/usr/bin/rrdtool fetch /tmp/rrd/* AVERAGE -r * -s *": [
           "exec"
         ],
         "/usr/sbin/nlbw -c json -g mac": [
@@ -349,7 +366,8 @@ config login
 	list write 'wrtctrl-operator'
 ```
 
-Leave out the `list write` line for a read-only login, then run `/etc/init.d/rpcd restart`. The
+Leave out the `list write` line for a read-only login, then run `/etc/init.d/rpcd restart`. If you
+set this up before the History graphs came, copy the file again: they need `rrdtool` in it. The
 [Android README](https://github.com/VoidedKN0X/WrtCtrl#recommended-router-setup) explains every
 entry and the optional packages (nlbwmon, etherwake, luci-app-statistics, tailscale,
 luci-proto-wireguard, luci-app-ddns, mwan3, AdGuard Home).

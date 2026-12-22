@@ -14,7 +14,9 @@ pub mod calls;
 pub mod changes;
 pub mod clients;
 pub mod extras;
+pub mod history;
 pub mod json;
+pub mod rules;
 pub mod tls;
 
 use std::collections::HashMap;

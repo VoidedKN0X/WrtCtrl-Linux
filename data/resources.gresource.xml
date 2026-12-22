@@ -4,5 +4,6 @@
     <file alias="style.css">style.css</file>
     <file alias="icons/scalable/actions/tag-symbolic.svg">icons/scalable/actions/tag-symbolic.svg</file>
     <file alias="icons/scalable/actions/wrtctrl-qr-symbolic.svg">icons/scalable/actions/wrtctrl-qr-symbolic.svg</file>
+    <file alias="icons/scalable/actions/wrtctrl-chart-symbolic.svg">icons/scalable/actions/wrtctrl-chart-symbolic.svg</file>
   </gresource>
 </gresources>

@@ -174,3 +174,4 @@ textview.ctrl-text, textview.ctrl-text text { background: var(--card-bg-color); 
 toastoverlay.above-bar > toast { margin-bottom: 76px; }
 /* The Wi-Fi join code: always dark on white (a scanner needs it), on a white card with rounded corners. */
 .wifi-qr { background: #ffffff; border-radius: 16px; }
+.form-note { margin: 6px 24px 0 36px; }

@@ -4,6 +4,7 @@ pub mod frametest;
 pub mod blurbar;
 pub mod apply;
 pub mod clients;
+pub mod history;
 pub mod home;
 pub mod lock;
 pub mod network;
@@ -78,6 +79,7 @@ fn open_now(win: &Window, target: &str) {
         "services" => system::open_services(win),
         "packages" => system::open_packages(win),
         "logs" => system::open_logs(win),
+        "history" => system::open_history(win),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
         "you" => you::open(win),
         #[cfg(feature = "testhooks")]
