@@ -80,6 +80,8 @@ fn open_now(win: &Window, target: &str) {
         "logs" => system::open_logs(win),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
         "you" => you::open(win),
+        #[cfg(feature = "testhooks")]
+        "toast" => win.toast("A message that is long enough to wrap over two lines"),
         "settings" => settings::open(win),
         "routers" => settings::open_routers(win),
         "notifications" => notifications::open(win),

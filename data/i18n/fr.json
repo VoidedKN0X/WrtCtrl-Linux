@@ -326,7 +326,7 @@
 "Notifications": "Notifications",
 "Notifications keep working while WrtCtrl is locked; your router logins are then only encrypted with the keyring": "Les notifications continuent de fonctionner quand WrtCtrl est verrouillé ; vos identifiants de routeur ne sont alors chiffrés qu’avec le trousseau",
 "Notifications, warnings and appearance": "Notifications, avertissements et apparence",
-"Number, then its values, separated by commas. For example 6,192.168.1.2 hands out that DNS server.": "Numéro, puis ses valeurs, séparées par des virgules. Par exemple 6,192.168.1.2 distribue ce serveur DNS.",
+"Number, then its values, separated by commas. For example 6,192.168.0.2 hands out that DNS server.": "Numéro, puis ses valeurs, séparées par des virgules. Par exemple 6,192.168.0.2 distribue ce serveur DNS.",
 "OK": "OK",
 "OPEN SOURCE · TELEMETRY-FREE · ARM64": "OPEN SOURCE · SANS TÉLÉMÉTRIE · ARM64",
 "Off": "Désactivé",

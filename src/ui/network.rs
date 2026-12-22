@@ -499,7 +499,7 @@ fn dhcp_option_label(option: &str) -> &'static str {
 
 fn option_dialog(win: &Window, pool: &UciSection, pool_name: &str) {
     let e = widgets::entry_row(t("Option"), "");
-    let hint = widgets::text(t("Number, then its values, separated by commas. For example 6,192.168.1.2 hands out that DNS server."), &["caption", "dim-label"]);
+    let hint = widgets::text(t("Number, then its values, separated by commas. For example 6,192.168.0.2 hands out that DNS server."), &["caption", "dim-label"]);
     let e2 = e.clone();
     let valid = move || {
         let v = e2.text().trim().to_string();

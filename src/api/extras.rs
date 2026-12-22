@@ -409,7 +409,7 @@ pub fn is_dns_name(s: &str) -> bool {
 }
 
 /// A dnsmasq DHCP option as uci's `dhcp_option` holds it: an option number or `option:name`, then its
-/// values, each after a comma ("6,192.168.1.2"), optionally behind `tag:name,`.
+/// values, each after a comma ("6,192.168.0.2"), optionally behind `tag:name,`.
 pub fn is_dhcp_option(s: &str) -> bool {
     let mut rest = s;
     if let Some(r) = rest.strip_prefix("tag:") {
@@ -552,7 +552,7 @@ mod tests {
 
     #[test]
     fn validators() {
-        assert!(is_dhcp_option("6,192.168.1.2,192.168.1.3"));
+        assert!(is_dhcp_option("6,192.168.0.2,192.168.0.3"));
         assert!(is_dhcp_option("tag:guest,6,1.1.1.1"));
         assert!(is_dhcp_option("option:dns-server,1.1.1.1"));
         assert!(!is_dhcp_option("6"));
@@ -562,8 +562,8 @@ mod tests {
         assert!(!is_dns_name("-bad.lan"));
         assert!(is_ipv6("fd00::1"));
         assert!(!is_ipv6("fd00:::1"));
-        assert!(is_ipv4("192.168.1.50"));
-        assert!(!is_ipv4("192.168.1.256"));
+        assert!(is_ipv4("192.168.0.50"));
+        assert!(!is_ipv4("192.168.0.256"));
         assert!(is_port_spec("8000-8010"));
         assert!(!is_port_spec("8010-8000"));
         assert!(is_diag_host("openwrt.org"));

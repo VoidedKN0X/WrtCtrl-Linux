@@ -326,7 +326,7 @@
 "Notifications": "Meldingen",
 "Notifications keep working while WrtCtrl is locked; your router logins are then only encrypted with the keyring": "Meldingen blijven werken terwijl WrtCtrl vergrendeld is; je routeraanmeldingen zijn dan alleen versleuteld met de sleutelbos",
 "Notifications, warnings and appearance": "Meldingen, waarschuwingen en weergave",
-"Number, then its values, separated by commas. For example 6,192.168.1.2 hands out that DNS server.": "Nummer, dan de waarden, gescheiden door komma’s. Bijvoorbeeld 6,192.168.1.2 deelt die DNS-server uit.",
+"Number, then its values, separated by commas. For example 6,192.168.0.2 hands out that DNS server.": "Nummer, dan de waarden, gescheiden door komma’s. Bijvoorbeeld 6,192.168.0.2 deelt die DNS-server uit.",
 "OK": "OK",
 "OPEN SOURCE · TELEMETRY-FREE · ARM64": "OPEN SOURCE · ZONDER TELEMETRIE · ARM64",
 "Off": "Uit",

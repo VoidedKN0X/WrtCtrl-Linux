@@ -49,7 +49,7 @@ thread_local! {
     static QUERY: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-/// Sorts IPv4 addresses numerically (192.168.1.9 before 192.168.1.10), anything else after.
+/// Sorts IPv4 addresses numerically (192.168.0.9 before 192.168.0.10), anything else after.
 fn ip_key(ip: &str) -> u64 {
     let p: Vec<&str> = ip.split('.').collect();
     if p.len() != 4 {

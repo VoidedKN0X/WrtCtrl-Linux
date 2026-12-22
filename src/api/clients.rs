@@ -737,9 +737,9 @@ mod tests {
         assert_eq!(period_length(&p), PeriodLength::Month);
         let d = parse_periods("2026-01-01\n2026-01-02\n");
         assert_eq!(period_length(&d), PeriodLength::Day);
-        let a = parse_conntrack(&json!({ "result": [ { "layer3": "ipv4", "layer4": "tcp", "src": "192.168.1.5", "dst": "1.1.1.1", "sport": "1", "dport": "443", "bytes": 1000 } ] }));
-        let b = parse_conntrack(&json!({ "result": [ { "layer3": "ipv4", "layer4": "tcp", "src": "192.168.1.5", "dst": "1.1.1.1", "sport": "1", "dport": "443", "bytes": 4000 } ] }));
-        assert_eq!(rate(&a, &b, &["192.168.1.5".into()], 3.0), 1000.0);
+        let a = parse_conntrack(&json!({ "result": [ { "layer3": "ipv4", "layer4": "tcp", "src": "192.168.0.5", "dst": "1.1.1.1", "sport": "1", "dport": "443", "bytes": 1000 } ] }));
+        let b = parse_conntrack(&json!({ "result": [ { "layer3": "ipv4", "layer4": "tcp", "src": "192.168.0.5", "dst": "1.1.1.1", "sport": "1", "dport": "443", "bytes": 4000 } ] }));
+        assert_eq!(rate(&a, &b, &["192.168.0.5".into()], 3.0), 1000.0);
         assert_eq!(Date(2026, 1, 1).days() - Date(2025, 12, 31).days(), 1);
     }
 
