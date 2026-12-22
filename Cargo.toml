@@ -1,6 +1,6 @@
 [package]
 name = "wrtctrl"
-version = "1.0.9"
+version = "1.0.10"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "WrtCtrl for Linux phones: manage your OpenWrt router (GTK4/libadwaita)"
