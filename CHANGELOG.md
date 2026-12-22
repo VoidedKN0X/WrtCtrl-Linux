@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-22)
+
+The History icon shows a chart line instead of two wedges.
+
 ## v1.0.12 (2026-12-22)
 
 History on the System tab: graphs of the processor, load, memory, interfaces, temperature, connections and ping over the last hour to year, from what luci-app-statistics recorded on the router. Firewall traffic rules can be added, changed and deleted, applied with rollback. For the graphs the router's access file needs the new rrdtool lines from the README.

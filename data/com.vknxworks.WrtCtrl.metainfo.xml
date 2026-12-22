@@ -60,6 +60,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.13" date="2026-12-22">
+      <description>
+        <p>The History icon shows a chart line instead of two wedges.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.13</url>
+    </release>
     <release version="1.0.12" date="2026-12-22">
       <description>
         <p>History on the System tab: graphs of the processor, load, memory, interfaces, temperature, connections and ping over the last hour to year, from what luci-app-statistics recorded on the router. Firewall traffic rules can be added, changed and deleted, applied with rollback. For the graphs the router's access file needs the new rrdtool lines from the README.</p>
