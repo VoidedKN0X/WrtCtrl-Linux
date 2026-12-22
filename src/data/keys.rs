@@ -16,6 +16,8 @@ use aes_gcm::aead::{Aead, KeyInit};
 use base64::Engine;
 use rand::RngCore;
 
+use super::guard::{keyring, Secret};
+
 pub const CREDENTIALS: &str = "credentials-key";
 pub const DATA: &str = "data-key";
 pub const LOCK_PEPPER: &str = "lock-pepper";
@@ -45,10 +47,6 @@ static CACHE: Mutex<Option<HashMap<&'static str, [u8; 32]>>> = Mutex::new(None);
 /// and the creation: two stores loading at once must not each make (and store) a key.
 static GETTING: Mutex<()> = Mutex::new(());
 
-fn attrs(kind: &str) -> HashMap<&str, &str> {
-    HashMap::from([("application", crate::app_id()), ("kind", kind)])
-}
-
 fn label(kind: &str) -> String {
     format!("WrtCtrl {kind}")
 }
@@ -71,25 +69,18 @@ enum Found {
     Error,
 }
 
-/// The keyring, unlocked; None when it can't be opened within 15 s (no Secret Service, an unlock
-/// prompt nobody answers), so nothing waits on it for ever.
-async fn open_keyring() -> Option<oo7::Keyring> {
-    tokio::time::timeout(std::time::Duration::from_secs(15), async {
-        let kr = oo7::Keyring::new().await.ok()?;
-        // A keyring that stays locked can't tell whether it holds the key: that's an error, not "none".
-        kr.unlock().await.ok()?;
-        Some(kr)
-    })
-    .await
-    .ok()
-    .flatten()
+/// One request to the keyring, through the one keyring function the app has (guard.rs). None: no
+/// answer within 15 s (no Secret Service, an unlock prompt nobody answers) or a refusal, so nothing
+/// waits on it for ever.
+async fn ask(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
+    tokio::time::timeout(std::time::Duration::from_secs(15), keyring(crate::app_id(), kind, what)).await.ok()?.ok()
 }
 
 async fn fetch(kind: &'static str) -> Found {
-    let Some(kr) = open_keyring().await else { return Found::Error };
-    let Ok(items) = kr.search_items(&attrs(kind)).await else { return Found::Error };
-    let Some(item) = items.first() else { return Found::None };
-    let Ok(secret) = item.secret().await else { return Found::Error };
+    // A keyring that doesn't answer, or holds an item it can't open (still locked), can't tell
+    // whether the key is there: that's an error, not "none".
+    let Some(found) = ask(kind, Secret::Get).await else { return Found::Error };
+    let Some(secret) = found else { return Found::None };
     match base64::engine::general_purpose::STANDARD.decode(&secret[..]) {
         Ok(b) if b.len() == 32 => {
             let mut k = [0u8; 32];
@@ -102,11 +93,10 @@ async fn fetch(kind: &'static str) -> Found {
 }
 
 async fn store(kind: &'static str, key: [u8; 32]) -> bool {
-    let Some(kr) = open_keyring().await else { return false };
     let v = base64::engine::general_purpose::STANDARD.encode(key);
     // Never replacing: should an item exist after all, the check that follows sees the old one and
     // the new key isn't used.
-    kr.create_item(&label(kind), &attrs(kind), v.into_bytes(), false).await.is_ok()
+    ask(kind, Secret::PutNew { label: label(kind), value: v.into_bytes() }).await.is_some()
 }
 
 /// The key `kind`; with `create`, one is made (and stored) when the keyring answered and has none.
@@ -160,9 +150,7 @@ pub fn delete(kind: &'static str) {
     let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
     forget_cached(kind);
     block(async move {
-        if let Some(kr) = open_keyring().await {
-            let _ = kr.delete(&attrs(kind)).await;
-        }
+        ask(kind, Secret::Delete).await;
     });
 }
 

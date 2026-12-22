@@ -724,5 +724,11 @@
 "• nlbwmon (System › Packages, or apk add nlbwmon) for totals per day or month, or\n• permission for LuCI's connection list (\"luci\": [\"getConntrackList\"] in WrtCtrl's permission file) for a live rate.\nThe README's permission file has both. After changing it, run /etc/init.d/rpcd restart and sign in again.": "• nlbwmon (System › Pakete, oder apk add nlbwmon) für Summen pro Tag oder Monat, oder\n• das Recht auf die Verbindungsliste von LuCI (\"luci\": [\"getConntrackList\"] in der Rechtedatei von WrtCtrl) für eine Live-Rate.\nDie Rechtedatei im README enthält beides. Führe nach einer Änderung /etc/init.d/rpcd restart aus und melde dich neu an.",
 "■ Download": "■ Download",
 "■ Upload": "■ Upload",
-"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server."
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server.",
+"QR code to join {a0}": "QR-Code zum Verbinden mit {a0}",
+"For guests: scan it with a phone’s camera": "Für Gäste: mit der Kamera eines Telefons scannen",
+"Scan it with a phone’s camera": "Mit der Kamera eines Telefons scannen",
+"Point a phone’s camera at the code to join {a0}.": "Die Kamera eines Telefons auf den Code richten, um sich mit {a0} zu verbinden.",
+"The code holds the Wi-Fi password: only show it to people who may join.": "Der Code enthält das WLAN-Passwort: nur Personen zeigen, die sich verbinden dürfen.",
+"This network can’t be put in a code.": "Für dieses Netzwerk lässt sich kein Code erstellen."
 }

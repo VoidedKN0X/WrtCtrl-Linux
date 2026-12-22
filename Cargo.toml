@@ -8,6 +8,7 @@ description = "WrtCtrl for Linux phones: manage your OpenWrt router (GTK4/libadw
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+qrcodegen = "1.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-manual-roots", "json", "stream", "gzip"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

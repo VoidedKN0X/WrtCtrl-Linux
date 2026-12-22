@@ -30,7 +30,8 @@ Everything WrtCtrl for Android does, on a Linux phone:
   notes, and **Open in AdCtrl** when AdCtrl is installed. **Blocked devices** lists every device
   WrtCtrl blocks, with Unblock; WrtCtrl only ever touches its own firewall rules (named
   `WrtCtrl block …`).
-- **Network**: Wi-Fi networks (on/off, name and password) and a **guest network** switch, DHCP leases
+- **Network**: Wi-Fi networks (on/off, name and password, and a **QR code** a visitor's phone scans to
+  join: made on your phone, shown only when you ask for it) and a **guest network** switch, DHCP leases
   and static leases, **DHCP options** per address pool, **port forwards**, interfaces with their
   traffic counters and restart, the **firewall** (default policies, zones and what they forward to,
   and traffic rules with an on/off switch each), **local hostnames** (add, edit, remove), and **ping

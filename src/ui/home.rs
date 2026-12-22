@@ -211,14 +211,19 @@ pub fn page(win: &Window) -> adw::NavigationPage {
 /// Scrolls the tab's main list back to its top (a tap on the tab that is already open): the first
 /// scrolled list on screen under `page` that isn't at its top. Animated over a quarter of a second;
 /// at once when animations are off or the way is long. At the top already: nothing happens.
+///
+/// A tab with no scrolled list under it at all says so in the log: either it is one fixed page, or the
+/// handler was given a stack that doesn't hold the tabs' pages and does nothing (MapsCtrl 1.0.11).
 fn to_top(page: &gtk::Widget) {
     use adw::prelude::*;
+    let mut lists = 0;
     let mut queue = std::collections::VecDeque::from([page.clone()]);
     while let Some(w) = queue.pop_front() {
         if !w.is_mapped() {
             continue;
         }
         if let Some(sc) = w.downcast_ref::<gtk::ScrolledWindow>() {
+            lists += 1;
             let adj = sc.vadjustment();
             let from = adj.value();
             if from > adj.lower() {
@@ -238,5 +243,8 @@ fn to_top(page: &gtk::Widget) {
             c = x.next_sibling();
             queue.push_back(x);
         }
+    }
+    if lists == 0 {
+        gtk::glib::g_warning!("tab-to-top", "no scrolled list under the open tab: nothing to scroll");
     }
 }

@@ -172,3 +172,5 @@ textview.ctrl-text, textview.ctrl-text text { background: var(--card-bg-color); 
 .ctrl-blur-source { background-color: var(--window-bg-color); }
 /* Toasts over the floating tab bar's height while the tabs show. */
 toastoverlay.above-bar > toast { margin-bottom: 76px; }
+/* The Wi-Fi join code: always dark on white (a scanner needs it), on a white card with rounded corners. */
+.wifi-qr { background: #ffffff; border-radius: 16px; }

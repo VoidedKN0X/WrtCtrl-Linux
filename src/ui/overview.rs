@@ -413,6 +413,7 @@ fn throughput() -> (gtk::Box, SetRates) {
     inside.append(&gtk::Label::builder().label(t("rate|Down")).justify(gtk::Justification::Center).wrap(true).max_width_chars(14).css_classes(["ring-label"]).build());
     let o = gtk::Overlay::new();
     let (ring, set_fraction) = ring();
+    frame_stats(&ring);
     o.set_child(Some(&ring));
     o.add_overlay(&inside);
     o.set_halign(gtk::Align::Center);
@@ -454,7 +455,7 @@ fn throughput() -> (gtk::Box, SetRates) {
             card.remove(&c);
         }
         card.set_visible(points.len() >= 2);
-        if points.len() >= 2 {
+        if points.len() >= 2 && !test_off("chart") {
             card.append(&parts::line_chart(
                 points.iter().map(|p| p.time).collect(),
                 vec![Series { label: t("rate|Down").into(), values: points.iter().map(|p| Some(p.down)).collect() }, Series { label: t("rate|Up").into(), values: points.iter().map(|p| Some(p.up)).collect() }],
@@ -464,6 +465,39 @@ fn throughput() -> (gtk::Box, SetRates) {
         }
     };
     (col, std::rc::Rc::new(set))
+}
+
+/// Test builds: WRTCTRL_OFF=chart,sweep,... leaves a part of the Overview out, to see what it costs.
+fn test_off(what: &str) -> bool {
+    crate::test_env("WRTCTRL_OFF").is_ok_and(|v| v.split(',').any(|x| x == what))
+}
+
+/// Test builds with WRTCTRL_FRAMESTAT: every 4 s, how many frames the window painted and how long
+/// the window's thread worked on them (from the start of a frame to the end of its painting).
+fn frame_stats(w: &impl IsA<gtk::Widget>) {
+    if crate::test_env("WRTCTRL_FRAMESTAT").is_err() {
+        return;
+    }
+    w.connect_map(|w| {
+        let Some(clock) = w.frame_clock() else { return };
+        let begun = std::rc::Rc::new(std::cell::Cell::new(None::<std::time::Instant>));
+        let sum = std::rc::Rc::new(std::cell::Cell::new((0u32, 0.0f64, 0.0f64)));
+        let b = begun.clone();
+        clock.connect_before_paint(move |_| b.set(Some(std::time::Instant::now())));
+        let (b, s2) = (begun.clone(), sum.clone());
+        clock.connect_after_paint(move |_| {
+            if let Some(t) = b.take() {
+                let ms = t.elapsed().as_secs_f64() * 1000.0;
+                let (n, total, worst) = s2.get();
+                s2.set((n + 1, total + ms, worst.max(ms)));
+            }
+        });
+        gtk::glib::timeout_add_local(std::time::Duration::from_secs(4), move || {
+            let (n, total, worst) = sum.replace((0, 0.0, 0.0));
+            eprintln!("TEST framestat: {n} frames in 4 s, {:.0} ms in all, {:.1} ms each, worst {:.1} ms", total, if n > 0 { total / n as f64 } else { 0.0 }, worst);
+            gtk::glib::ControlFlow::Continue
+        });
+    });
 }
 
 /// A label is only touched when it says something else (setting the same text still asks for a new
@@ -477,7 +511,11 @@ fn set_text(l: &gtk::Label, text: &str) {
 thread_local! {
     /// When the ring last moved a step (monotonic µs), and the count of those steps.
     static RING_TICK: std::cell::Cell<(i64, u64)> = const { std::cell::Cell::new((0, 0)) };
-    static RING: std::cell::RefCell<gtk::glib::WeakRef<gtk::DrawingArea>> = std::cell::RefCell::new(gtk::glib::WeakRef::new());
+    /// The least time between two pictures of a moving ring (WRTCTRL_RING_FPS in test builds).
+    static RING_GAP: f64 = crate::test_env("WRTCTRL_RING_FPS").ok().and_then(|v| v.parse::<f64>().ok()).filter(|f| *f > 0.0).map_or(RING_PICTURE_GAP, |f| 1.0 / f).max(0.005);
+    /// The smallest change that sweeps (WRTCTRL_RING_SWEEP in test builds).
+    static RING_SWEEP_FROM: f64 = crate::test_env("WRTCTRL_RING_SWEEP").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.2);
+    static RING: std::cell::RefCell<gtk::glib::WeakRef<crate::ui::ring::Ring>> = std::cell::RefCell::new(gtk::glib::WeakRef::new());
 }
 
 /// When the ring last moved a step and which step that was: the floating tab bar uses it to tell
@@ -493,114 +531,66 @@ pub fn ring_under(bar: &impl IsA<gtk::Widget>) -> bool {
     RING.with(|r| r.borrow().upgrade()).filter(|a| a.is_mapped()).is_some_and(|a| a.compute_bounds(bar).is_some_and(|r| r.x() < bw + 120.0 && r.x() + r.width() > -120.0 && r.y() < bh + 120.0 && r.y() + r.height() > -120.0))
 }
 
+/// How long a sweep takes. Half a second (the Android ring takes 0.9 s): every picture of it is a
+/// frame of the whole window, about 14 ms of processor time on this phone at its idle clock
+/// whatever the ring itself costs, so a sweep is ten pictures, not eighteen.
+const RING_SWEEP_SECONDS: f64 = 0.5;
+
+/// Seconds between two pictures of a moving ring: 20 a second. A picture of the ring itself costs
+/// next to nothing now (ring.rs), but every picture is a frame of the window, and a frame of
+/// the window costs this phone's processor far more than the ring in it.
+const RING_PICTURE_GAP: f64 = 1.0 / 20.0;
+
 /// CtrlHeroRing: one ring showing a fraction in the accent, a sweep from the accent to a lighter tint
-/// and back, over soft wide strokes for a glow. 236 by 236 with an 18 wide stroke, moving to a new
-/// value over 0.9 s. Built once; the function that comes with it moves the ring to a new fraction.
+/// and back, over a soft glow. 236 by 236 with an 18 wide stroke, moving to a new value in half a second.
+/// Built once; the function that comes with it moves the ring to a new fraction. The ring is drawn
+/// by the graphics processor alone (ring.rs).
 fn ring() -> (gtk::Widget, impl Fn(f64)) {
-    const SIZE: i32 = 236;
-    const STROKE: f64 = 18.0;
-    let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
-    let shown = std::rc::Rc::new(std::cell::Cell::new(0.0f64));
-    let sh = shown.clone();
-    let sg = shown.clone();
-    area.set_draw_func(move |_, cr, w, h| {
-        let pal = crate::theme::palette();
-        let size = w.min(h) as f64;
-        let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
-        let r = size / 2.0 - (STROKE / 2.0 + 8.0);
-        let set = |c: crate::theme::Rgb, a: f64| cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, a);
-        set(pal.ring_track, 1.0);
-        cr.set_line_width(STROKE);
-        cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
-        let _ = cr.stroke();
-        let sweep = sh.get() * std::f64::consts::TAU;
-        if sweep <= 0.0 {
-            return;
-        }
-        let start = -std::f64::consts::FRAC_PI_2;
-        let light = pal.accent.lerp(crate::theme::Rgb(1.0, 1.0, 1.0), 0.45);
-        // Drawn in short pieces so the colour runs along the ring: accent, lighter halfway round, accent.
-        cr.set_line_width(STROKE);
-        let n = ((sweep / std::f64::consts::TAU) * 120.0).ceil().max(1.0) as usize;
-        for i in 0..n {
-            let a0 = start + sweep * i as f64 / n as f64;
-            let a1 = start + sweep * (i + 1) as f64 / n as f64;
-            let pos = ((a0 + a1) / 2.0 - start) / std::f64::consts::TAU;
-            let f = 1.0 - (pos * 2.0 - 1.0).abs();
-            set(pal.accent.lerp(light, f as f32), 1.0);
-            cr.set_line_cap(if i > 0 && i + 1 < n { gtk::cairo::LineCap::Butt } else { gtk::cairo::LineCap::Round });
-            cr.arc(cx, cy, r, a0, a1 + 0.002);
-            let _ = cr.stroke();
-        }
-    });
-    // Moves like the Android ring (tween 900 ms) from where it stands; a reading that didn't change
-    // draws nothing. Every picture of the ring is drawn, turned into a texture and blurred for the
-    // glow (about 25 ms of work each on this phone, measured), so the move is shown in 20 pictures a
-    // second, not in every frame of a 120 Hz screen.
+    let area = crate::ui::ring::Ring::new();
     RING.with(|r| r.replace(area.downgrade()));
     let run = std::rc::Rc::new(std::cell::Cell::new(0u32));
     let set = {
-        let (area, shown) = (area.clone(), shown.clone());
+        let area = area.clone();
         move |fraction: f64| {
-            let (from, target) = (shown.get(), fraction.clamp(0.0, 1.0));
+            let (from, target) = (area.fraction(), fraction.clamp(0.0, 1.0));
             if (target - from).abs() <= f64::EPSILON {
                 return;
             }
             run.set(run.get().wrapping_add(1));
-            let (mine, run, shown) = (run.get(), run.clone(), shown.clone());
+            let (mine, run) = (run.get(), run.clone());
             // Only a big change (a download starting or ending: a fifth of the ring or more) sweeps
-            // there; the small ups and downs of every reading are shown at once. Each picture of a sweep
-            // costs about as much as the whole request, and with a reading every 2 seconds the ring
-            // used to be on the move almost half the time.
-            if !area.is_mapped() || !area.settings().is_gtk_enable_animations() || (target - from).abs() < 0.2 {
-                shown.set(target);
-                area.queue_draw();
+            // there; the small ups and downs of every reading are shown at once. A picture of the
+            // ring is cheap now (ring.rs), but every picture is still a frame of the whole window.
+            if !area.is_mapped() || !area.settings().is_gtk_enable_animations() || (target - from).abs() < RING_SWEEP_FROM.with(|f| *f) || test_off("sweep") {
+                area.set_fraction(target);
                 return;
             }
             let begin = std::time::Instant::now();
-            let drawn = std::cell::Cell::new(-1.0f64);
-            area.add_tick_callback(move |a, _| {
+            let first = std::cell::Cell::new(true);
+            let weak = area.downgrade();
+            // A timer, not a tick callback: with a tick callback the window's frame clock runs at the
+            // screen's full rate (120 times a second) for as long as the sweep lasts, and each of those
+            // rounds costs the window's thread time even when nothing is drawn (measured: 74 to 135
+            // rounds in 4 s for 54 pictures).
+            gtk::glib::timeout_add_local(std::time::Duration::from_secs_f64(RING_GAP.with(|g| *g)), move || {
+                let Some(a) = weak.upgrade() else { return gtk::glib::ControlFlow::Break };
                 // A newer reading took over.
                 if run.get() != mine {
                     return gtk::glib::ControlFlow::Break;
                 }
-                let at = begin.elapsed().as_secs_f64();
-                let p = (at / 0.9).min(1.0);
-                if p < 1.0 && at - drawn.get() < 1.0 / 20.0 {
-                    return gtk::glib::ControlFlow::Continue;
-                }
                 // From its second picture on, a move of the ring is a change "elsewhere" for the floating
                 // tab bar (the first one comes with the new reading, which changes more than the ring).
-                if drawn.get() >= 0.0 {
+                if !first.replace(false) {
                     RING_TICK.with(|t| t.set((gtk::glib::monotonic_time(), t.get().1 + 1)));
                 }
-                drawn.set(at);
+                let p = if a.is_mapped() { (begin.elapsed().as_secs_f64() / RING_SWEEP_SECONDS).min(1.0) } else { 1.0 };
                 let eased = 1.0 - (1.0 - p).powi(3);
-                shown.set(from + (target - from) * eased);
-                a.queue_draw();
+                a.set_fraction(from + (target - from) * eased);
                 if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
             });
         }
     };
-    // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
-    // Compose's blur(14.dp) (glow.rs).
-    let glow = crate::ui::glow::Glow::new(&crate::ui::flat::Flat::new(&area), 14.0, move |cr, w, h| {
-        let sweep = sg.get() * std::f64::consts::TAU;
-        if sweep <= 0.0 {
-            return;
-        }
-        let pal = crate::theme::palette();
-        let c = pal.accent;
-        let stroke = STROKE as f64;
-        let r = w.min(h) as f64 / 2.0 - (stroke / 2.0 + 8.0);
-        let start = -std::f64::consts::FRAC_PI_2;
-        cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, if pal.dark { 0.55 } else { 0.35 });
-        cr.set_line_width(stroke);
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
-        cr.arc(w as f64 / 2.0, h as f64 / 2.0, r, start, start + sweep);
-        let _ = cr.stroke();
-    });
-    (glow.upcast(), set)
+    (area.upcast(), set)
 }
 
 fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<f64>, warn: Option<u32>) -> gtk::Box {

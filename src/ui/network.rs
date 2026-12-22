@@ -291,6 +291,16 @@ pub fn open_wifi(win: &Window) {
                         let what = if on { f("Turn {a0} on", &[("a0", &ssid)]) } else { f("Turn {a0} off", &[("a0", &ssid)]) };
                         change(what, move |c| async move { c.uci_set("wireless", &section, &vals(&[("disabled", if on { "0" } else { "1" }.into())])).await });
                     }));
+                    // A code a visitor's phone scans to join: for a network that is on, in access-point
+                    // mode, and that a code can describe (wifiqr.rs).
+                    {
+                        let sec = sections.iter().find(|s| s.name == i.section);
+                        let (key, hidden) = (sec.map(|s| s.opt("key")).unwrap_or_default(), sec.is_some_and(|s| s.opt("hidden") == "1"));
+                        if !i.disabled && (i.mode.is_empty() || i.mode == "ap") && crate::ui::wifiqr::payload(&i.ssid, &key, &i.encryption, hidden).is_some() {
+                            let (w2, iface) = (w.clone(), i.clone());
+                            g.add(&widgets::nav_row(&f("QR code to join {a0}", &[("a0", &i.ssid)]), Some(if i.is_guest() { t("For guests: scan it with a phone’s camera") } else { t("Scan it with a phone’s camera") }), Some("wrtctrl-qr-symbolic"), move || crate::ui::wifiqr::show(&w2, &iface, &key, hidden)));
+                        }
+                    }
                     if can_edit {
                         let (w2, iface) = (w.clone(), i.clone());
                         let key = sections.iter().find(|s| s.name == i.section).map(|s| s.opt("key")).unwrap_or_default();

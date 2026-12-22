@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #[cfg(feature = "testhooks")]
 pub mod frametest;
-pub mod flat;
-pub mod glow;
 pub mod blurbar;
 pub mod apply;
 pub mod clients;
@@ -17,10 +15,12 @@ pub mod settings;
 pub mod setup;
 pub mod system;
 pub mod release;
+pub mod ring;
 #[cfg(feature = "testhooks")]
 pub mod soak;
 pub mod util;
 pub mod widgets;
+pub mod wifiqr;
 pub mod window;
 pub mod you;
 
