@@ -367,7 +367,9 @@ config login
 ```
 
 Leave out the `list write` line for a read-only login, then run `/etc/init.d/rpcd restart`. If you
-set this up before the History graphs came, copy the file again: they need `rrdtool` in it. The
+set this up before the History graphs came, copy the file again: they need its `rrdtool fetch` line.
+That goes for signing in as root too: rpcd only runs the commands a permission file names, and the
+one luci-app-statistics brings allows `rrdtool graph` only. The
 [Android README](https://github.com/VoidedKN0X/WrtCtrl#recommended-router-setup) explains every
 entry and the optional packages (nlbwmon, etherwake, luci-app-statistics, tailscale,
 luci-proto-wireguard, luci-app-ddns, mwan3, AdGuard Home).
