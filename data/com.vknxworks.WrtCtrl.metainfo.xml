@@ -60,6 +60,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.14" date="2026-12-22">
+      <description>
+        <p>When the router doesn't let your login read the History graphs, the page now says what to do: copy the permission file from the README to the router again. Signing in as root needs that file too.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.14</url>
+    </release>
     <release version="1.0.13" date="2026-12-22">
       <description>
         <p>The History icon shows a chart line instead of two wedges.</p>

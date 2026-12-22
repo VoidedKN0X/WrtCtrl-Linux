@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-22)
+
+When the router doesn't let your login read the History graphs, the page now says what to do: copy the permission file from the README to the router again. Signing in as root needs that file too.
+
 ## v1.0.13 (2026-12-22)
 
 The History icon shows a chart line instead of two wedges.
