@@ -569,6 +569,8 @@ struct FeedInner {
     loaded: Cell<bool>,
     /// Under the tab's connection banner: a connection problem is shown there once, not again here.
     below_banner: Cell<bool>,
+    /// `show` keeps what is still right in the content box itself, instead of getting it emptied.
+    keep: Cell<bool>,
 }
 
 type RefCellFn = std::cell::RefCell<Option<Rc<dyn Fn()>>>;
@@ -599,7 +601,7 @@ impl Feed {
         root.append(&error);
         root.append(&spinner);
         root.append(&content);
-        let feed = Feed(Rc::new(FeedInner { root, error, content, spinner, reload: std::cell::RefCell::new(None), result: std::cell::RefCell::new(None), busy: Cell::new(false), loaded: Cell::new(false), below_banner: Cell::new(false) }));
+        let feed = Feed(Rc::new(FeedInner { root, error, content, spinner, reload: std::cell::RefCell::new(None), result: std::cell::RefCell::new(None), busy: Cell::new(false), loaded: Cell::new(false), below_banner: Cell::new(false), keep: Cell::new(false), }));
         let (load, show) = (Rc::new(load), Rc::new(show));
         let weak = Rc::downgrade(&feed.0);
         let run = move |done: Option<Box<dyn FnOnce(bool)>>| {
@@ -630,7 +632,7 @@ impl Feed {
                 match r {
                     Ok(v) => {
                         set_error(&me, None);
-                        while let Some(c) = me.content.first_child() {
+                        while let Some(c) = me.content.first_child().filter(|_| !me.keep.get()) {
                             me.content.remove(&c);
                         }
                         me.loaded.set(true);
@@ -695,6 +697,14 @@ impl Feed {
         self
     }
 
+    /// `show` gets the content box as the last refresh left it and changes only what differs (for a
+    /// page that refreshes every few seconds: building every card again each time costs far more
+    /// than the request).
+    pub fn keeps_content(self) -> Self {
+        self.0.keep.set(true);
+        self
+    }
+
     /// Calls `f` after every load with whether it worked.
     pub fn on_result(&self, f: impl Fn(bool) + 'static) {
         self.0.result.replace(Some(Rc::new(f)));
@@ -738,4 +748,36 @@ pub fn screen(title: &str) -> (adw::NavigationPage, adw::HeaderBar, gtk::Box) {
     let body = crate::ui::widgets::column();
     let (page, header) = crate::ui::widgets::page(title, &crate::ui::widgets::scroll(&body));
     (page, header, body)
+}
+
+/// What a card shows, as text: every label, icon name and style class in it. Two cards built from
+/// different readings with the same fingerprint look the same.
+pub fn fingerprint(w: &impl IsA<gtk::Widget>) -> String {
+    fn walk(w: &gtk::Widget, out: &mut String) {
+        out.push_str(w.type_().name());
+        for c in w.css_classes() {
+            out.push('.');
+            out.push_str(&c);
+        }
+        if let Some(l) = w.downcast_ref::<gtk::Label>() {
+            out.push('=');
+            out.push_str(&l.label());
+        } else if let Some(i) = w.downcast_ref::<gtk::Image>() {
+            out.push('=');
+            out.push_str(&i.icon_name().unwrap_or_default());
+        }
+        if !w.is_visible() {
+            out.push('!');
+        }
+        out.push('(');
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            walk(&x, out);
+            c = x.next_sibling();
+        }
+        out.push(')');
+    }
+    let mut out = String::new();
+    walk(w.upcast_ref(), &mut out);
+    out
 }

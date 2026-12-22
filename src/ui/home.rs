@@ -135,6 +135,23 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     overlay.set_child(Some(&stack));
     // The bar floats over the page with the page blurred behind it (blurbar.rs), like Android's Haze.
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
+    // The Overview's ring moves to each new reading in up to 18 pictures, well above the bar. Blurring the
+    // strip under the bar again for each of them (a round trip to the graphics chip) was most of what
+    // watching the Overview cost. A change that comes right after a step of the ring is the ring's:
+    // the bar keeps its strip (blurbar's set_elsewhere), unless the page is scrolled so far that the
+    // ring is under the bar. Every other change is blurred again at once.
+    {
+        let (bw, seen) = (bar_blur.downgrade(), std::rc::Rc::new(std::cell::Cell::new(0u64)));
+        bar_blur.set_elsewhere(move || {
+            let (at, step) = crate::ui::overview::last_ring_step();
+            if step == seen.get() || gtk::glib::monotonic_time() - at > 50_000 {
+                return false;
+            }
+            seen.set(step);
+            let Some(b) = bw.upgrade() else { return false };
+            !crate::ui::overview::ring_under(&b)
+        });
+    }
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);

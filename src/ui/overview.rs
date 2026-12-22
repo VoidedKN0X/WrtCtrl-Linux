@@ -229,6 +229,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
             },
         )
         .below_banner()
+        .keeps_content()
     };
     {
         let head = head.clone();
@@ -332,95 +333,174 @@ fn fill_header(head: &gtk::Box) {
 fn show(win: &Window, body: &gtk::Box, s: &Snapshot) {
     let p = prefs::load();
     let w = wan(&s.interfaces);
-    body.append(&throughput(&s.rates, w));
-    body.append(&stat_cards(s, p.mem_warn_percent, p.overlay_warn_percent));
     let id = session::active().map(|r| r.id).unwrap_or_default();
-    body.append(&attention_card(win, &attention(s, p.mem_warn_percent, p.overlay_warn_percent, crate::notify::update_count(&id))));
-    body.append(&wan_card(win, w, wan6(&s.interfaces)));
+    // The page is read again every 2 seconds. Building it all again each time (new widgets, new
+    // pictures of the ring and its glow, a new graph) is what made watching it cost a fifth of a
+    // processor with traffic flowing; the request and its parsing are a twentieth of that. So: the
+    // throughput at the top is one widget that takes the new reading, and a card further down that
+    // would show the same as it does now stays as it is.
+    let hero = HERO.with(|h| h.borrow().clone()).filter(|(root, _)| body.first_child().is_some_and(|c| c == *root.upcast_ref::<gtk::Widget>()));
+    let hero = match hero {
+        Some(h) => h,
+        None => {
+            let h = throughput();
+            body.prepend(&h.0);
+            HERO.with(|x| x.replace(Some(h.clone())));
+            h
+        }
+    };
+    (hero.1)(&s.rates, w);
+    let mut cards: Vec<gtk::Widget> = vec![
+        stat_cards(s, p.mem_warn_percent, p.overlay_warn_percent).upcast(),
+        attention_card(win, &attention(s, p.mem_warn_percent, p.overlay_warn_percent, crate::notify::update_count(&id))).upcast(),
+        wan_card(win, w, wan6(&s.interfaces)),
+    ];
     if !s.radios.is_empty() {
-        body.append(&radios_card(win, &s.radios));
+        cards.push(radios_card(win, &s.radios).upcast());
     }
-    body.append(&router_card(s));
+    cards.push(router_card(s).upcast());
+    let mut after: gtk::Widget = hero.0.clone().upcast();
+    let mut old = after.next_sibling();
+    for new in cards {
+        let next = old.as_ref().and_then(|o| o.next_sibling());
+        match old.take() {
+            Some(o) if parts::fingerprint(&o) == parts::fingerprint(&new) => after = o,
+            o => {
+                if let Some(o) = o {
+                    body.remove(&o);
+                }
+                body.insert_child_after(&new, Some(&after));
+                after = new;
+            }
+        }
+        old = next;
+    }
+    while let Some(o) = old {
+        old = o.next_sibling();
+        body.remove(&o);
+    }
+}
+
+/// Takes a new reading into the throughput section.
+type SetRates = std::rc::Rc<dyn Fn(&[RatePoint], Option<&NetInterface>)>;
+
+thread_local! {
+    /// The throughput section on the page, and how to give it a new reading.
+    static HERO: std::cell::RefCell<Option<(gtk::Box, SetRates)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The WAN download speed in a ring, lit for its share of the fastest moment shown, and the graph.
-fn throughput(points: &[RatePoint], w: Option<&NetInterface>) -> gtk::Box {
+/// Built once; the function that comes with it shows a new reading in the same widgets.
+fn throughput() -> (gtk::Box, SetRates) {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 10);
     col.set_margin_start(20);
     col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(6);
-    let last = points.last().copied();
-    let peak = points.iter().map(|p| p.down).fold(0.0, f64::max);
-    let fraction = match last {
-        Some(l) if peak > 0.0 => l.down / peak,
-        _ => 0.0,
-    };
     // PulseRingHero: the download speed big inside one glowing ring, "Up …" and the interface under it.
     let hero = gtk::Box::new(gtk::Orientation::Vertical, 0);
     hero.add_css_class("ring-hero");
-    let down = last.map(|l| fmt::rate(l.down)).unwrap_or_else(|| "—".into());
-    let (value, unit) = down.rsplit_once(' ').map(|(v, u)| (v.to_string(), u.to_string())).unwrap_or((down.clone(), String::new()));
     let inside = gtk::Box::new(gtk::Orientation::Vertical, 0);
     inside.set_halign(gtk::Align::Center);
     inside.set_valign(gtk::Align::Center);
     let vrow = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     vrow.set_halign(gtk::Align::Center);
-    let big = gtk::Label::builder().label(&value).css_classes(["ring-number"]).build();
-    // The number shrinks to fit inside the ring when it is long (TextAutoSize, 26 to 56 in steps of 2):
-    // about 164 wide inside the stroke, less what the unit takes.
-    let unit_w = if unit.is_empty() { 0.0 } else { unit.chars().count() as f64 * 14.5 + 6.0 };
-    let fit = (164.0 - unit_w) / (value.chars().count().max(1) as f64 * 0.55);
-    let size = ((fit / 2.0).floor() * 2.0).clamp(26.0, 56.0);
-    let attrs = gtk::pango::AttrList::new();
-    attrs.insert(gtk::pango::AttrSize::new_size_absolute((size * gtk::pango::SCALE as f64) as i32));
-    big.set_attributes(Some(&attrs));
+    let big = gtk::Label::builder().css_classes(["ring-number"]).build();
     vrow.append(&big);
-    if !unit.is_empty() {
-        vrow.append(&gtk::Label::builder().label(format!(" {unit}")).valign(gtk::Align::End).css_classes(["ring-unit"]).build());
-    }
+    let unit_label = gtk::Label::builder().valign(gtk::Align::End).css_classes(["ring-unit"]).build();
+    vrow.append(&unit_label);
     inside.append(&vrow);
     inside.append(&gtk::Label::builder().label(t("rate|Down")).justify(gtk::Justification::Center).wrap(true).max_width_chars(14).css_classes(["ring-label"]).build());
     let o = gtk::Overlay::new();
-    o.set_child(Some(&ring(fraction)));
+    let (ring, set_fraction) = ring();
+    o.set_child(Some(&ring));
     o.add_overlay(&inside);
     o.set_halign(gtk::Align::Center);
     hero.append(&o);
-    let up = last.map(|l| fmt::rate(l.up)).unwrap_or_else(|| "—".into());
-    hero.append(&gtk::Label::builder().label(format!("{} {}", t("rate|Up"), up)).justify(gtk::Justification::Center).wrap(true).css_classes(["ring-line"]).build());
-    let sub = [Some(t("WAN throughput").to_string()), w.map(|w| w.stats_device()).filter(|d| !d.is_empty())].into_iter().flatten().collect::<Vec<_>>().join(", ");
-    hero.append(&gtk::Label::builder().label(&sub).justify(gtk::Justification::Center).wrap(true).css_classes(["muted"]).build());
+    let up_label = gtk::Label::builder().justify(gtk::Justification::Center).wrap(true).css_classes(["ring-line"]).build();
+    hero.append(&up_label);
+    let sub_label = gtk::Label::builder().justify(gtk::Justification::Center).wrap(true).css_classes(["muted"]).build();
+    hero.append(&sub_label);
     col.append(&hero);
-    if points.len() >= 2 {
-        let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        card.add_css_class("ctrl-card");
-        card.append(&parts::line_chart(
-            points.iter().map(|p| p.time).collect(),
-            vec![Series { label: t("rate|Down").into(), values: points.iter().map(|p| Some(p.down)).collect() }, Series { label: t("rate|Up").into(), values: points.iter().map(|p| Some(p.up)).collect() }],
-            fmt::rate,
-            None,
-        ));
-        col.append(&card);
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    card.add_css_class("ctrl-card");
+    card.set_visible(false);
+    col.append(&card);
+    let set = move |points: &[RatePoint], w: Option<&NetInterface>| {
+        let last = points.last().copied();
+        let peak = points.iter().map(|p| p.down).fold(0.0, f64::max);
+        set_fraction(match last {
+            Some(l) if peak > 0.0 => l.down / peak,
+            _ => 0.0,
+        });
+        let down = last.map(|l| fmt::rate(l.down)).unwrap_or_else(|| "—".into());
+        let (value, unit) = down.rsplit_once(' ').map(|(v, u)| (v.to_string(), u.to_string())).unwrap_or((down.clone(), String::new()));
+        // The number shrinks to fit inside the ring when it is long (TextAutoSize, 26 to 56 in steps of 2):
+        // about 164 wide inside the stroke, less what the unit takes.
+        let unit_w = if unit.is_empty() { 0.0 } else { unit.chars().count() as f64 * 14.5 + 6.0 };
+        let fit = (164.0 - unit_w) / (value.chars().count().max(1) as f64 * 0.55);
+        let size = ((fit / 2.0).floor() * 2.0).clamp(26.0, 56.0);
+        let attrs = gtk::pango::AttrList::new();
+        attrs.insert(gtk::pango::AttrSize::new_size_absolute((size * gtk::pango::SCALE as f64) as i32));
+        big.set_attributes(Some(&attrs));
+        set_text(&big, &value);
+        set_text(&unit_label, &format!(" {unit}"));
+        unit_label.set_visible(!unit.is_empty());
+        let up = last.map(|l| fmt::rate(l.up)).unwrap_or_else(|| "—".into());
+        set_text(&up_label, &format!("{} {}", t("rate|Up"), up));
+        let sub = [Some(t("WAN throughput").to_string()), w.map(|w| w.stats_device()).filter(|d| !d.is_empty())].into_iter().flatten().collect::<Vec<_>>().join(", ");
+        set_text(&sub_label, &sub);
+        while let Some(c) = card.first_child() {
+            card.remove(&c);
+        }
+        card.set_visible(points.len() >= 2);
+        if points.len() >= 2 {
+            card.append(&parts::line_chart(
+                points.iter().map(|p| p.time).collect(),
+                vec![Series { label: t("rate|Down").into(), values: points.iter().map(|p| Some(p.down)).collect() }, Series { label: t("rate|Up").into(), values: points.iter().map(|p| Some(p.up)).collect() }],
+                fmt::rate,
+                None,
+            ));
+        }
+    };
+    (col, std::rc::Rc::new(set))
+}
+
+/// A label is only touched when it says something else (setting the same text still asks for a new
+/// layout).
+fn set_text(l: &gtk::Label, text: &str) {
+    if l.label() != text {
+        l.set_label(text);
     }
-    col
 }
 
 thread_local! {
-    /// What the ring showed last, so a new reading moves on from there instead of filling up again.
-    static RING_SHOWN: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+    /// When the ring last moved a step (monotonic µs), and the count of those steps.
+    static RING_TICK: std::cell::Cell<(i64, u64)> = const { std::cell::Cell::new((0, 0)) };
+    static RING: std::cell::RefCell<gtk::glib::WeakRef<gtk::DrawingArea>> = std::cell::RefCell::new(gtk::glib::WeakRef::new());
 }
 
-/// CtrlHeroRing: one ring showing [fraction] in the accent, a sweep from the accent to a lighter tint
+/// When the ring last moved a step and which step that was: the floating tab bar uses it to tell
+/// the ring's pictures from a real change of the page (blurbar's set_elsewhere).
+pub fn last_ring_step() -> (i64, u64) {
+    RING_TICK.with(|t| t.get())
+}
+
+/// Whether the ring is under `bar` or within its blur's reach (the page is scrolled that far).
+pub fn ring_under(bar: &impl IsA<gtk::Widget>) -> bool {
+    let bar = bar.as_ref();
+    let (bw, bh) = (bar.width() as f32, bar.height() as f32);
+    RING.with(|r| r.borrow().upgrade()).filter(|a| a.is_mapped()).is_some_and(|a| a.compute_bounds(bar).is_some_and(|r| r.x() < bw + 120.0 && r.x() + r.width() > -120.0 && r.y() < bh + 120.0 && r.y() + r.height() > -120.0))
+}
+
+/// CtrlHeroRing: one ring showing a fraction in the accent, a sweep from the accent to a lighter tint
 /// and back, over soft wide strokes for a glow. 236 by 236 with an 18 wide stroke, moving to a new
-/// value over 0.9 s.
-fn ring(fraction: f64) -> gtk::Widget {
+/// value over 0.9 s. Built once; the function that comes with it moves the ring to a new fraction.
+fn ring() -> (gtk::Widget, impl Fn(f64)) {
     const SIZE: i32 = 236;
     const STROKE: f64 = 18.0;
     let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
-    let from = RING_SHOWN.with(|r| r.get());
-    let target = fraction.clamp(0.0, 1.0);
-    RING_SHOWN.with(|r| r.set(target));
-    let shown = std::rc::Rc::new(std::cell::Cell::new(from));
+    let shown = std::rc::Rc::new(std::cell::Cell::new(0.0f64));
     let sh = shown.clone();
     let sg = shown.clone();
     area.set_draw_func(move |_, cr, w, h| {
@@ -453,19 +533,55 @@ fn ring(fraction: f64) -> gtk::Widget {
             let _ = cr.stroke();
         }
     });
-    // Moves like the Android ring (tween 900 ms); a reading that didn't change (the overview is built
-    // again every 2 seconds) draws once instead of 0.9 s of frames.
-    if (target - from).abs() > f64::EPSILON {
-        let a2 = area.clone();
-        let begin = std::time::Instant::now();
-        area.add_tick_callback(move |_, _| {
-            let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
-            let eased = 1.0 - (1.0 - p).powi(3);
-            shown.set(from + (target - from) * eased);
-            a2.queue_draw();
-            if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
-        });
-    }
+    // Moves like the Android ring (tween 900 ms) from where it stands; a reading that didn't change
+    // draws nothing. Every picture of the ring is drawn, turned into a texture and blurred for the
+    // glow (about 25 ms of work each on this phone, measured), so the move is shown in 20 pictures a
+    // second, not in every frame of a 120 Hz screen.
+    RING.with(|r| r.replace(area.downgrade()));
+    let run = std::rc::Rc::new(std::cell::Cell::new(0u32));
+    let set = {
+        let (area, shown) = (area.clone(), shown.clone());
+        move |fraction: f64| {
+            let (from, target) = (shown.get(), fraction.clamp(0.0, 1.0));
+            if (target - from).abs() <= f64::EPSILON {
+                return;
+            }
+            run.set(run.get().wrapping_add(1));
+            let (mine, run, shown) = (run.get(), run.clone(), shown.clone());
+            // Only a big change (a download starting or ending: a fifth of the ring or more) sweeps
+            // there; the small ups and downs of every reading are shown at once. Each picture of a sweep
+            // costs about as much as the whole request, and with a reading every 2 seconds the ring
+            // used to be on the move almost half the time.
+            if !area.is_mapped() || !area.settings().is_gtk_enable_animations() || (target - from).abs() < 0.2 {
+                shown.set(target);
+                area.queue_draw();
+                return;
+            }
+            let begin = std::time::Instant::now();
+            let drawn = std::cell::Cell::new(-1.0f64);
+            area.add_tick_callback(move |a, _| {
+                // A newer reading took over.
+                if run.get() != mine {
+                    return gtk::glib::ControlFlow::Break;
+                }
+                let at = begin.elapsed().as_secs_f64();
+                let p = (at / 0.9).min(1.0);
+                if p < 1.0 && at - drawn.get() < 1.0 / 20.0 {
+                    return gtk::glib::ControlFlow::Continue;
+                }
+                // From its second picture on, a move of the ring is a change "elsewhere" for the floating
+                // tab bar (the first one comes with the new reading, which changes more than the ring).
+                if drawn.get() >= 0.0 {
+                    RING_TICK.with(|t| t.set((gtk::glib::monotonic_time(), t.get().1 + 1)));
+                }
+                drawn.set(at);
+                let eased = 1.0 - (1.0 - p).powi(3);
+                shown.set(from + (target - from) * eased);
+                a.queue_draw();
+                if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
+            });
+        }
+    };
     // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
     // Compose's blur(14.dp) (glow.rs).
     let glow = crate::ui::glow::Glow::new(&crate::ui::flat::Flat::new(&area), 14.0, move |cr, w, h| {
@@ -484,7 +600,7 @@ fn ring(fraction: f64) -> gtk::Widget {
         cr.arc(w as f64 / 2.0, h as f64 / 2.0, r, start, start + sweep);
         let _ = cr.stroke();
     });
-    glow.upcast()
+    (glow.upcast(), set)
 }
 
 fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<f64>, warn: Option<u32>) -> gtk::Box {

@@ -37,6 +37,20 @@ impl Window {
             .height_request(294)
             .content(&overlay)
             .build();
+        // Test builds, WRTCTRL_DEBUG=frames: how many frames were drawn and how long they took, every 4 s.
+        if crate::test_env("WRTCTRL_DEBUG").is_ok_and(|v| v == "frames") {
+            win.connect_realize(|w| {
+                let Some(clock) = w.frame_clock() else { return };
+                let t0 = std::rc::Rc::new(std::cell::Cell::new(std::time::Instant::now()));
+                let acc = std::rc::Rc::new(std::cell::Cell::new((0u32, 0u128, 0u32)));
+                let (t1, a1) = (t0.clone(), acc.clone());
+                clock.connect_before_paint(move |_| t1.set(std::time::Instant::now()));
+                let (t2, a2) = (t0.clone(), acc.clone());
+                clock.connect_paint(move |_| { let (n, us, p) = a2.get(); a2.set((n, us, p + 1)); let _ = &t2; });
+                clock.connect_after_paint(move |_| { let (n, us, p) = a1.get(); a1.set((n + 1, us + t0.get().elapsed().as_micros(), p)); });
+                gtk::glib::timeout_add_seconds_local(4, move || { let (n, us, p) = acc.replace((0, 0, 0)); eprintln!("wrtctrl: frames in 4 s: {n} cycles, {p} painted, {} ms in layout+paint", us / 1000); gtk::glib::ControlFlow::Continue });
+            });
+        }
         // With notifications on, closing the window keeps the checks running in the background.
         win.connect_close_request(|w| {
             if crate::notify::keeps_running() {
