@@ -234,7 +234,7 @@ pub fn open(win: &Window, hostname: String) {
     let acl = session::acl();
     // rpcd lets a login run a command when its permission file names the program or the whole line.
     if !(acl.can_exec(RRDTOOL) || acl.can_exec(RRDTOOL_FETCH_EXAMPLE)) {
-        body.append(&widgets::empty("wrtctrl-chart-symbolic", t("History"), Some(t("This login isn’t allowed to change this (see the README for the permissions)."))));
+        body.append(&widgets::empty("wrtctrl-chart-symbolic", t("History"), Some(t("The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too."))));
         win.push(&page);
         return;
     }

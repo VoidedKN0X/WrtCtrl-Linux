@@ -783,5 +783,6 @@
 "Destination port (optional)": "Doelpoort (optioneel)",
 "Add firewall rule {a0}": "Firewallregel {a0} toevoegen",
 "Change firewall rule {a0}": "Firewallregel {a0} wijzigen",
-"Delete firewall rule {a0}": "Firewallregel {a0} verwijderen"
+"Delete firewall rule {a0}": "Firewallregel {a0} verwijderen",
+"The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "De router laat deze login zijn historiek nog niet lezen. Kopieer het rechtenbestand uit de README opnieuw naar de router en herstart rpcd; ook inloggen als root heeft het nodig."
 }

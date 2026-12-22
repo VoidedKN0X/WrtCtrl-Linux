@@ -783,5 +783,6 @@
 "Destination port (optional)": "Port de destination (facultatif)",
 "Add firewall rule {a0}": "Ajouter la règle de pare-feu {a0}",
 "Change firewall rule {a0}": "Modifier la règle de pare-feu {a0}",
-"Delete firewall rule {a0}": "Supprimer la règle de pare-feu {a0}"
+"Delete firewall rule {a0}": "Supprimer la règle de pare-feu {a0}",
+"The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "Le routeur ne laisse pas encore ce compte lire son historique. Copiez à nouveau le fichier de permissions du README sur le routeur et redémarrez rpcd ; la connexion en root en a aussi besoin."
 }
