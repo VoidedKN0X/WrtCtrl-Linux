@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-22)
+
+History on the System tab: graphs of the processor, load, memory, interfaces, temperature, connections and ping over the last hour to year, from what luci-app-statistics recorded on the router. Firewall traffic rules can be added, changed and deleted, applied with rollback. For the graphs the router's access file needs the new rrdtool lines from the README.
+
 ## v1.0.11 (2026-12-22)
 
 A QR code for every Wi-Fi network that is on: a visitor points their phone's camera at it to join (made on your phone, shown only when you ask). The Overview's ring now costs far less battery when traffic jumps up and down, and moves to a new value in half a second.
