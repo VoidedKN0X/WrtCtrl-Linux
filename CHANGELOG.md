@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.11 (2026-12-22)
+
+A QR code for every Wi-Fi network that is on: a visitor points their phone's camera at it to join (made on your phone, shown only when you ask). The Overview's ring now costs far less battery when traffic jumps up and down, and moves to a new value in half a second.
+
 ## v1.0.10 (2026-12-22)
 
 Watching the Overview takes about 40 % less processor time: the page now updates in place at each reading instead of being built again, and the ring sweeps only for big changes.
