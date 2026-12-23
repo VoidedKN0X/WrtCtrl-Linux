@@ -68,7 +68,7 @@ fn content(win: &Window) -> gtk::Box {
     let lock_on = lock::enabled();
     let footer = format!(
         "{}\n\n{}",
-        t("The app PIN is never stored. It is checked with a key in the phone's secure hardware, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your routers so you can add them again."),
+        t("The app PIN is never stored. It is checked with a key in the phone's keyring, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your routers so you can add them again."),
         t("Signing in to a router and the lock and PIN screens are always kept out of screenshots and recordings, even with Hide in screenshots off. With the app lock on, the recent apps view always shows a blank card.")
     );
     let g = Group::new(Some(t("Privacy and security"))).with_footer(&footer);
@@ -86,7 +86,7 @@ fn content(win: &Window) -> gtk::Box {
         let w = win.clone();
         g.add(&widgets::nav_row(t("Change app PIN"), Some(&f("At least {a0} digits, separate from your phone's PIN", &[("a0", &lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || lock_ui::pin_request(&w, lock_ui::Request::Change, || {})));
         let w = win.clone();
-        let bio = widgets::switch_row(t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours")), Some("auth-fingerprint-symbolic"), lock::biometric_enabled(), move |on| {
+        let bio = widgets::switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours")), Some("auth-fingerprint-symbolic"), lock::biometric_enabled(), move |on| {
             if on == lock::biometric_enabled() {
                 return;
             }
