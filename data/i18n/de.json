@@ -51,7 +51,6 @@
 "Ask for your fingerprint or app PIN before anything that changes a router: Wi-Fi, DHCP, port forwards, services, reboots, upgrades. Once confirmed, the next minute doesn't ask again": "Vor allem, was einen Router ändert, nach Fingerabdruck oder App-PIN fragen: WLAN, DHCP, Portweiterleitungen, Dienste, Neustarts, Upgrades. Nach einer Bestätigung wird eine Minute lang nicht erneut gefragt",
 "Asks for the router’s hostname": "Fragt nach dem Hostnamen des Routers",
 "At least {a0} digits, different from your phone's PIN.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys.",
-"At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your routers and add them again.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys. Wenn du sie vergisst, kommst du nur wieder rein, indem du deine Router entfernst und neu hinzufügst.",
 "At least {a0} digits, separate from your phone's PIN": "Mindestens {a0} Ziffern, unabhängig von der PIN deines Handys",
 "At most once a day, a list of what can be upgraded": "Höchstens einmal am Tag eine Liste dessen, was aktualisiert werden kann",
 "Back": "Zurück",
@@ -393,7 +392,6 @@
 "Remove hostname": "Hostname entfernen",
 "Remove hostname {a0}": "Hostname {a0} entfernen",
 "Remove router": "Router entfernen",
-"Remove routers and reset": "Router entfernen und zurücksetzen",
 "Remove static lease": "Statische Lease entfernen",
 "Remove the static lease of {a0}": "Statische Lease von {a0} entfernen",
 "Remove {a0} from {a1}? Devices get the router’s default again when they renew their lease.": "{a0} aus {a1} entfernen? Geräte bekommen wieder den Standardwert des Routers, wenn sie ihre Lease erneuern.",
@@ -496,7 +494,6 @@
 "Tap a lease to change it, or a device in the leases below to make its lease static.": "Tippe auf eine Lease, um sie zu ändern, oder auf ein Gerät in den Leases unten, um seine Lease statisch zu machen.",
 "Tap to check": "Zum Prüfen tippen",
 "Tap to copy it, and use it in the router’s hotplug scripts. Treat it like a password.": "Tippe zum Kopieren und verwende sie in den Hotplug-Skripten des Routers. Behandle sie wie ein Passwort.",
-"The PIN can't be recovered, because it can encrypt your router logins. WrtCtrl will remove every router from this phone and turn the app lock off. Nothing changes on your routers; add them again to continue. If your phone has a screen lock, you'll confirm with it first.": "Die PIN kann nicht wiederhergestellt werden, weil sie deine Router-Zugangsdaten verschlüsseln kann. WrtCtrl entfernt alle Router von diesem Handy und schaltet die App-Sperre aus. An deinen Routern ändert sich nichts; füge sie neu hinzu, um weiterzumachen. Wenn dein Handy eine Displaysperre hat, bestätigst du zuerst damit.",
 "The PINs didn't match. Start again.": "Die PINs stimmen nicht überein. Fang noch einmal an.",
 "The WAN is down: no internet connection.": "Das WAN ist inaktiv: keine Internetverbindung.",
 "The app PIN is never stored. It is checked with a key in the phone's keyring, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your routers so you can add them again.": "Die App-PIN wird nie gespeichert. Sie wird mit einem Schlüssel im Schlüsselbund des Handys geprüft, und nach 5 falschen Versuchen musst du warten (30 Sekunden, jeweils doppelt so lang bis 15 Minuten). Vergessen? Der Sperrbildschirm kann deine Router entfernen, damit du sie neu hinzufügen kannst.",
@@ -787,5 +784,11 @@
 "The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "Der Router lässt diese Anmeldung seinen Verlauf noch nicht lesen. Kopiere die Rechtedatei aus dem README erneut auf den Router und starte rpcd neu; auch die Anmeldung als root braucht sie.",
 "Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
 "tile|Memory": "RAM",
-"tile|Storage": "Speicher"
+"tile|Storage": "Speicher",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, WrtCtrl erases:\n\n• every router with its sign-in\n• the names and notes you gave to devices\n• notification settings and the push address\n• WrtCtrl's other settings\n\nNothing changes on your routers. WrtCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "Die PIN lässt sich nicht wiederherstellen. Die App-Sperre kann nur zusammen mit allem verschwinden, was sie schützt. Auf diesem Handy löscht WrtCtrl:\n\n• jeden Router mit seiner Anmeldung\n• die Namen und Notizen, die du Geräten gegeben hast\n• die Benachrichtigungseinstellungen und die Push-Adresse\n• die übrigen Einstellungen von WrtCtrl\n\nAuf deinen Routern ändert sich nichts. WrtCtrl startet danach neu, wie frisch installiert. Du bestätigst zuerst mit dem Passwort deines Handys.",
+"This can't be undone. WrtCtrl starts again, as if it was just installed.": "Das lässt sich nicht rückgängig machen. WrtCtrl startet neu, wie frisch installiert.",
+"Erase it for good?": "Endgültig löschen?",
+"Erase everything": "Alles löschen",
+"At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in WrtCtrl.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys. Vergisst du sie, geht es nur weiter, wenn du alles in WrtCtrl löschst.",
+"Something went wrong": "Etwas ist schiefgelaufen"
 }

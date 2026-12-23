@@ -51,7 +51,6 @@
 "Ask for your fingerprint or app PIN before anything that changes a router: Wi-Fi, DHCP, port forwards, services, reboots, upgrades. Once confirmed, the next minute doesn't ask again": "Vraag je vingerafdruk of app-pincode voor alles wat een router verandert: Wi-Fi, DHCP, poortdoorsturingen, services, herstarten, upgrades. Na een bevestiging wordt er een minuut lang niet opnieuw gevraagd",
 "Asks for the router’s hostname": "Vraagt de hostnaam van de router",
 "At least {a0} digits, different from your phone's PIN.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon.",
-"At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your routers and add them again.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon. Als je ze vergeet, kun je alleen nog binnen door je routers te verwijderen en opnieuw toe te voegen.",
 "At least {a0} digits, separate from your phone's PIN": "Minstens {a0} cijfers, los van de pincode van je telefoon",
 "At most once a day, a list of what can be upgraded": "Hoogstens één keer per dag, een lijst van wat geüpgraded kan worden",
 "Back": "Terug",
@@ -393,7 +392,6 @@
 "Remove hostname": "Hostnaam verwijderen",
 "Remove hostname {a0}": "Hostnaam {a0} verwijderen",
 "Remove router": "Router verwijderen",
-"Remove routers and reset": "Routers verwijderen en opnieuw beginnen",
 "Remove static lease": "Vaste lease verwijderen",
 "Remove the static lease of {a0}": "De vaste lease van {a0} verwijderen",
 "Remove {a0} from {a1}? Devices get the router’s default again when they renew their lease.": "{a0} verwijderen uit {a1}? Apparaten krijgen opnieuw de standaard van de router als ze hun lease vernieuwen.",
@@ -496,7 +494,6 @@
 "Tap a lease to change it, or a device in the leases below to make its lease static.": "Tik op een lease om ze te wijzigen, of op een apparaat in de leases hieronder om de lease vast te maken.",
 "Tap to check": "Tik om te controleren",
 "Tap to copy it, and use it in the router’s hotplug scripts. Treat it like a password.": "Tik om het te kopiëren en gebruik het in de hotplugscripts van de router. Behandel het als een wachtwoord.",
-"The PIN can't be recovered, because it can encrypt your router logins. WrtCtrl will remove every router from this phone and turn the app lock off. Nothing changes on your routers; add them again to continue. If your phone has a screen lock, you'll confirm with it first.": "De pincode kan niet hersteld worden, omdat ze je routeraanmeldingen kan versleutelen. WrtCtrl verwijdert elke router van deze telefoon en zet de app-vergrendeling uit. Aan je routers verandert niets; voeg ze opnieuw toe om verder te gaan. Heeft je telefoon een schermvergrendeling, dan bevestig je eerst daarmee.",
 "The PINs didn't match. Start again.": "De pincodes kwamen niet overeen. Begin opnieuw.",
 "The WAN is down: no internet connection.": "De WAN is onderbroken: geen internetverbinding.",
 "The app PIN is never stored. It is checked with a key in the phone's keyring, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your routers so you can add them again.": "De app-pincode wordt nooit opgeslagen. Ze wordt gecontroleerd met een sleutel in de sleutelbos van je telefoon, en na 5 foute pogingen moet je wachten (30 seconden, telkens het dubbele tot 15 minuten). Vergeten? Het vergrendelscherm kan je routers verwijderen zodat je ze opnieuw kunt toevoegen.",
@@ -787,5 +784,11 @@
 "The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "De router laat deze login zijn historiek nog niet lezen. Kopieer het rechtenbestand uit de README opnieuw naar de router en herstart rpcd; ook inloggen als root heeft het nodig.",
 "Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
 "tile|Memory": "Geheugen",
-"tile|Storage": "Opslag"
+"tile|Storage": "Opslag",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, WrtCtrl erases:\n\n• every router with its sign-in\n• the names and notes you gave to devices\n• notification settings and the push address\n• WrtCtrl's other settings\n\nNothing changes on your routers. WrtCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "De pincode kan niet worden hersteld. De app-vergrendeling kan alleen weg samen met alles wat ze beschermt. Op deze telefoon wist WrtCtrl:\n\n• elke router met zijn aanmelding\n• de namen en notities die je aan toestellen gaf\n• de instellingen voor meldingen en het pushadres\n• de andere instellingen van WrtCtrl\n\nEr verandert niets op je routers. Daarna start WrtCtrl opnieuw, alsof het net geïnstalleerd is. Je bevestigt eerst met het wachtwoord van je telefoon.",
+"This can't be undone. WrtCtrl starts again, as if it was just installed.": "Dit kan niet ongedaan gemaakt worden. WrtCtrl start opnieuw, alsof het net geïnstalleerd is.",
+"Erase it for good?": "Definitief wissen?",
+"Erase everything": "Alles wissen",
+"At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in WrtCtrl.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in WrtCtrl te wissen.",
+"Something went wrong": "Er ging iets mis"
 }

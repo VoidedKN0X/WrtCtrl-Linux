@@ -72,7 +72,7 @@ Everything WrtCtrl for Android does, on a Linux phone:
   lock** with its own PIN (600,000 rounds of PBKDF2), fingerprint unlock through fprintd, a wait after
   wrong PINs that survives restarts, "lock again" timing, **Confirm changes** before anything changes
   a router, **Background checks while locked**, and "Forgot PIN?",
-  which asks for the phone's own password and removes your routers before the lock goes off.
+  which asks for the phone's own password and erases everything WrtCtrl keeps here, the lock last.
 - **Ctrl Tonal look**, as in WrtCtrl 1.14 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with icons in small tiles, the WAN download speed in a glowing ring on Overview, and the

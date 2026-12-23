@@ -467,22 +467,6 @@ fn reseal(seal: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Removes every router and its secrets ("Forgot PIN?").
-pub fn remove_all() {
-    let ids: Vec<String> = read_file().routers.into_iter().map(|r| r.id).collect();
-    {
-        let _g = FILE_LOCK.lock();
-        let _ = std::fs::remove_file(path());
-        sync_read_only(&[]);
-    }
-    for id in ids {
-        crate::data::sealed::forget_router(&id);
-        crate::data::notes::forget(&id);
-    }
-    prefs::update(|p| p.active_router.clear());
-    after_change();
-}
-
 #[cfg(test)]
 mod tests {
     use super::address::{normalize, origin};
