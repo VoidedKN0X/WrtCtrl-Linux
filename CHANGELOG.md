@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-23)
+
+"Forgot PIN?" now erases everything WrtCtrl keeps on this phone (routers, names and notes, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.
+
 ## v1.0.16 (2026-12-23)
 
 The app lock's settings now say correctly that your phone checks the fingerprint.
