@@ -2,7 +2,13 @@
 Type=Application
 Name=WrtCtrl
 GenericName=OpenWrt router manager
+GenericName[nl]=Beheer van je OpenWrt-router
+GenericName[fr]=Gestionnaire de routeur OpenWrt
+GenericName[de]=OpenWrt-Router-Verwaltung
 Comment=Manage your OpenWrt router: clients, Wi-Fi, DHCP, port forwards and more
+Comment[nl]=Beheer je OpenWrt-router: clients, wifi, DHCP, poortdoorschakelingen en meer
+Comment[fr]=Gérez votre routeur OpenWrt : clients, Wi-Fi, DHCP, redirections de ports et plus
+Comment[de]=Verwalte deinen OpenWrt-Router: Clients, WLAN, DHCP, Portweiterleitungen und mehr
 Exec=wrtctrl
 Icon=com.vknxworks.WrtCtrl
 Terminal=false
@@ -14,12 +20,21 @@ Actions=clients;guest;reboot;
 
 [Desktop Action clients]
 Name=Clients
+Name[nl]=Clients
+Name[fr]=Clients
+Name[de]=Clients
 Exec=wrtctrl --open clients
 
 [Desktop Action guest]
 Name=Guest Wi-Fi
+Name[nl]=Gastwifi
+Name[fr]=Wi-Fi invité
+Name[de]=Gast-WLAN
 Exec=wrtctrl --open network
 
 [Desktop Action reboot]
 Name=Reboot
+Name[nl]=Herstarten
+Name[fr]=Redémarrer
+Name[de]=Neu starten
 Exec=wrtctrl --open reboot

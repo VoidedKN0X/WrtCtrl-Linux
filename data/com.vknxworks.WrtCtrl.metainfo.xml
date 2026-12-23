@@ -5,19 +5,46 @@
   <project_license>GPL-3.0-only</project_license>
   <name>WrtCtrl</name>
   <summary>Manage your OpenWrt router: clients, Wi-Fi, DHCP, port forwards and more</summary>
+  <summary xml:lang="nl">Beheer je OpenWrt-router: clients, wifi, DHCP, poortdoorschakelingen en meer</summary>
+  <summary xml:lang="fr">Gérez votre routeur OpenWrt : clients, Wi-Fi, DHCP, redirections de ports et plus</summary>
+  <summary xml:lang="de">Verwalte deinen OpenWrt-Router: Clients, WLAN, DHCP, Portweiterleitungen und mehr</summary>
   <developer id="com.vknxworks">
     <name>VKNXWorks</name>
   </developer>
   <description>
     <p>WrtCtrl manages your OpenWrt router: clients, Wi-Fi, DHCP, port forwards and more. It is the Linux version of WrtCtrl for Android and talks to the same ubus JSON-RPC API LuCI uses.</p>
+    <p xml:lang="nl">WrtCtrl beheert je OpenWrt-router: clients, wifi, DHCP, poortdoorschakelingen en meer. Het is de Linux-versie van WrtCtrl voor Android en gebruikt dezelfde ubus JSON-RPC-API als LuCI.</p>
+    <p xml:lang="fr">WrtCtrl gère votre routeur OpenWrt : clients, Wi-Fi, DHCP, redirections de ports et plus. C'est la version Linux de WrtCtrl pour Android ; elle utilise la même API ubus JSON-RPC que LuCI.</p>
+    <p xml:lang="de">WrtCtrl verwaltet deinen OpenWrt-Router: Clients, WLAN, DHCP, Portweiterleitungen und mehr. Es ist die Linux-Version von WrtCtrl für Android und nutzt dieselbe ubus-JSON-RPC-API wie LuCI.</p>
     <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <p xml:lang="nl">Rechtstreeks in Rust geschreven met GTK 4 en libadwaita, voor postmarketOS en andere Linux-telefoons met Phosh: geen Android-runtime, geen emulatie, geen webweergave.</p>
+    <p xml:lang="fr">Écrit nativement en Rust avec GTK 4 et libadwaita pour postmarketOS et les autres téléphones Linux avec Phosh : ni environnement Android, ni émulation, ni vue web.</p>
+    <p xml:lang="de">Nativ in Rust mit GTK 4 und libadwaita geschrieben, für postmarketOS und andere Linux-Telefone mit Phosh: keine Android-Laufzeit, keine Emulation, keine Webansicht.</p>
     <ul>
       <li>Overview of your router</li>
+      <li xml:lang="nl">Overzicht van je router</li>
+      <li xml:lang="fr">Vue d'ensemble de votre routeur</li>
+      <li xml:lang="de">Übersicht über deinen Router</li>
       <li>Every client on your network</li>
+      <li xml:lang="nl">Elke client op je netwerk</li>
+      <li xml:lang="fr">Chaque client de votre réseau</li>
+      <li xml:lang="de">Jeder Client in deinem Netz</li>
       <li>Wi-Fi, guest Wi-Fi, DHCP and port forwards</li>
+      <li xml:lang="nl">Wifi, gastwifi, DHCP en poortdoorschakelingen</li>
+      <li xml:lang="fr">Wi-Fi, Wi-Fi invité, DHCP et redirections de ports</li>
+      <li xml:lang="de">WLAN, Gast-WLAN, DHCP und Portweiterleitungen</li>
       <li>Services, package updates and reboot</li>
+      <li xml:lang="nl">Diensten, pakketupdates en herstarten</li>
+      <li xml:lang="fr">Services, mises à jour des paquets et redémarrage</li>
+      <li xml:lang="de">Dienste, Paket-Updates und Neustart</li>
       <li>Changes that could cut you off are undone automatically</li>
+      <li xml:lang="nl">Wijzigingen die je zouden buitensluiten worden vanzelf teruggedraaid</li>
+      <li xml:lang="fr">Les changements qui pourraient vous couper l'accès sont annulés automatiquement</li>
+      <li xml:lang="de">Änderungen, die dich aussperren könnten, werden automatisch zurückgenommen</li>
       <li>Notifications and several routers</li>
+      <li xml:lang="nl">Meldingen en meerdere routers</li>
+      <li xml:lang="fr">Notifications et plusieurs routeurs</li>
+      <li xml:lang="de">Benachrichtigungen und mehrere Router</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.WrtCtrl.desktop</launchable>
