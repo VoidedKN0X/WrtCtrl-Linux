@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.15 (2026-12-23)
+
+Forgot PIN? now removes your routers and logins before the app lock goes off, and finishes a reset that was interrupted. Client signal, tiles and long titles fit with large text, and a tap is no longer lost when the list refreshes at that moment.
+
 ## v1.0.14 (2026-12-22)
 
 When the router doesn't let your login read the History graphs, the page now says what to do: copy the permission file from the README to the router again. Signing in as root needs that file too.
