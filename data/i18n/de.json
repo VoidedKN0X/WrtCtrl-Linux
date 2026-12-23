@@ -784,5 +784,8 @@
 "Add firewall rule {a0}": "Firewall-Regel {a0} hinzufügen",
 "Change firewall rule {a0}": "Firewall-Regel {a0} ändern",
 "Delete firewall rule {a0}": "Firewall-Regel {a0} löschen",
-"The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "Der Router lässt diese Anmeldung seinen Verlauf noch nicht lesen. Kopiere die Rechtedatei aus dem README erneut auf den Router und starte rpcd neu; auch die Anmeldung als root braucht sie."
+"The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "Der Router lässt diese Anmeldung seinen Verlauf noch nicht lesen. Kopiere die Rechtedatei aus dem README erneut auf den Router und starte rpcd neu; auch die Anmeldung als root braucht sie.",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
+"tile|Memory": "RAM",
+"tile|Storage": "Speicher"
 }

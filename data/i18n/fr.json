@@ -779,10 +779,13 @@
 "WrtCtrl reads the history with rrdtool, which comes with luci-app-statistics. Install that package on the router, then look here again.": "WrtCtrl lit l’historique avec rrdtool, fourni avec luci-app-statistics. Installez ce paquet sur le routeur, puis revenez ici.",
 "Averages the router recorded itself (collectd). Touch a graph to read a value. Nothing is loaded again until you ask.": "Moyennes enregistrées par le routeur lui-même (collectd). Touchez un graphique pour lire une valeur. Rien n’est rechargé tant que vous ne le demandez pas.",
 "Source address (optional)": "Adresse source (facultatif)",
-"Destination address (optional)": "Adresse de destination (facultatif)",
+"Destination address (optional)": "Adresse de dest. (facultatif)",
 "Destination port (optional)": "Port de destination (facultatif)",
 "Add firewall rule {a0}": "Ajouter la règle de pare-feu {a0}",
 "Change firewall rule {a0}": "Modifier la règle de pare-feu {a0}",
 "Delete firewall rule {a0}": "Supprimer la règle de pare-feu {a0}",
-"The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "Le routeur ne laisse pas encore ce compte lire son historique. Copiez à nouveau le fichier de permissions du README sur le routeur et redémarrez rpcd ; la connexion en root en a aussi besoin."
+"The router doesn’t let this login read its history yet. Copy the permission file from the README to the router again and restart rpcd; signing in as root needs it too.": "Le routeur ne laisse pas encore ce compte lire son historique. Copiez à nouveau le fichier de permissions du README sur le routeur et redémarrez rpcd ; la connexion en root en a aussi besoin.",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez.",
+"tile|Memory": "Mémoire",
+"tile|Storage": "Stockage"
 }

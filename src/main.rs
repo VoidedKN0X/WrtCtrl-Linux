@@ -53,6 +53,10 @@ pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
 fn main() -> gtk::glib::ExitCode {
     data::guard::harden_process();
     let _ = rt::rt();
+    // "Forgot PIN?" that was cut off is finished before anything shows.
+    if data::reset::pending() {
+        data::reset::run();
+    }
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {

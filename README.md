@@ -71,7 +71,8 @@ Everything WrtCtrl for Android does, on a Linux phone:
   deleted or overwritten when they can't be opened: **Try again** or **Start empty**), and the **app
   lock** with its own PIN (600,000 rounds of PBKDF2), fingerprint unlock through fprintd, a wait after
   wrong PINs that survives restarts, "lock again" timing, **Confirm changes** before anything changes
-  a router, **Background checks while locked**, and "Forgot PIN?".
+  a router, **Background checks while locked**, and "Forgot PIN?",
+  which asks for the phone's own password and removes your routers before the lock goes off.
 - **Ctrl Tonal look**, as in WrtCtrl 1.14 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with icons in small tiles, the WAN download speed in a glowing ring on Overview, and the
@@ -420,8 +421,7 @@ hiding other apps' floating windows over confirmations (Phosh has none), marking
 as sensitive for clipboard previews, the Android battery-optimisation rows and the ntfy app's battery
 note (Linux has no per-app battery limits; WrtCtrl keeps running in the background and starts at login
 while background checks are on), the notification permission prompt and notification channels, hiding
-notification text on the lock screen (that's Phosh's own setting), confirming "Forgot PIN?" with the
-phone's screen lock (no such prompt for apps; with a fingerprint enrolled it asks for that), Android's
+notification text on the lock screen (that's Phosh's own setting), Android's
 app shortcuts menu (the desktop file's actions take their place), and the Android Keystore/StrongBox
 (secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
 subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers apps no wallpaper colours

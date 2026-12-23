@@ -641,7 +641,7 @@ pub fn open_logs(win: &Window) {
             for l in lines.borrow().iter().filter(|l| f.matches(l) && (q.is_empty() || l.msg.to_lowercase().contains(&q))) {
                 let err = (0..=3).contains(&l.priority);
                 let time = if l.time > 0 { glib::DateTime::from_unix_local(l.time / 1000).ok().map(|d| crate::i18n::format_date(&d, "%b %e %H:%M:%S")).map(|s| s.to_string()).unwrap_or_default() } else { String::new() };
-                let head = if err { format!("{time}  ·  {}\n", t("error").to_uppercase()) } else { format!("{}\n", time.to_uppercase()) };
+                let head = if err { format!("{}  ·  {}\n", time.to_uppercase(), t("error").to_uppercase()) } else { format!("{}\n", time.to_uppercase()) };
                 if err {
                     buffer.insert_with_tags_by_name(&mut end, &head, &["head", "err"]);
                 } else {

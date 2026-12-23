@@ -43,7 +43,7 @@ pub fn back_bar(title: &str, icon: &str, tooltip: &str, on_back: Option<Box<dyn 
         None => back.set_action_name(Some("navigation.pop")),
     }
     hb.pack_start(&back);
-    let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).visible(!title.is_empty()).build();
+    let tl = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).visible(!title.is_empty()).build();
     tl.set_widget_name("back-title");
     hb.pack_start(&tl);
     hb

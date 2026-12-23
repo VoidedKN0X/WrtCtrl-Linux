@@ -130,7 +130,7 @@ pub fn rate(bits_per_second: f64) -> String {
 /// "2g" → "2.4 GHz" (RouterData.kt bandLabel).
 pub fn band(band: &str) -> String {
     match band.to_lowercase().as_str() {
-        "2g" | "11g" | "11b" | "11n" => "2.4 GHz".into(),
+        "2g" | "11g" | "11b" | "11n" => crate::i18n::t("2.4 GHz").into(),
         "5g" | "11a" => "5 GHz".into(),
         "6g" => "6 GHz".into(),
         "60g" => "60 GHz".into(),

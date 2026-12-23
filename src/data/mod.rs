@@ -6,6 +6,7 @@ pub mod lock;
 pub mod notes;
 pub mod oui;
 pub mod prefs;
+pub mod reset;
 pub mod routers;
 pub mod sealed;
 pub mod session;

@@ -252,11 +252,11 @@ fn client_row(win: &Window, c: &NetClient) -> adw::ActionRow {
         r.add_suffix(&pin);
     }
     let status = match &c.link {
-        Link::Wifi { band, signal, .. } => format!("{} · {signal} dBm", fmt::band(band)),
+        Link::Wifi { band, signal, .. } => format!("{}\n{signal}\u{a0}dBm", fmt::band(band).replace(' ', "\u{a0}")),
         Link::Wired => t("Wired").into(),
         Link::Offline => t("Offline").into(),
     };
-    r.add_suffix(&gtk::Label::builder().label(status.to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["status-text", if c.online() { "accent-text" } else { "muted" }]).build());
+    r.add_suffix(&gtk::Label::builder().label(status.to_uppercase()).wrap(true).justify(gtk::Justification::Right).xalign(1.0).css_classes(["status-text", if c.online() { "accent-text" } else { "muted" }]).build());
     let (w, mac) = (win.clone(), c.mac.clone());
     r.connect_activated(move |_| open_client(&w, &mac));
     r

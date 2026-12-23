@@ -625,14 +625,14 @@ fn stat_cards(s: &Snapshot, mem_warn: u32, storage_warn: u32) -> gtk::Box {
     let pct = |f: f64| format!("{}%", fmt::percent(f));
     row.append(&stat_card(t("CPU"), &s.cpu.map(pct).unwrap_or_else(|| "—".into()), s.info.as_ref().filter(|i| !i.load.is_empty()).map(|i| i.load.iter().map(|l| fmt::two(*l)).collect::<Vec<_>>().join(" ")), s.cpu, None));
     row.append(&stat_card(
-        t("Memory"),
+        t("tile|Memory"),
         &s.info.as_ref().map(|i| pct(i.mem_fraction())).unwrap_or_else(|| "—".into()),
         s.info.as_ref().map(|i| format!("{} / {}", fmt::bytes(i.mem_used()), fmt::bytes(i.mem_total))),
         s.info.as_ref().map(|i| i.mem_fraction()),
         Some(mem_warn),
     ));
     row.append(&stat_card(
-        t("Storage"),
+        t("tile|Storage"),
         &s.storage.as_ref().map(|m| pct(m.fraction())).unwrap_or_else(|| "—".into()),
         s.storage.as_ref().map(|m| format!("{} / {}", fmt::bytes(m.used()), fmt::bytes(m.size))),
         s.storage.as_ref().map(|m| m.fraction()),
