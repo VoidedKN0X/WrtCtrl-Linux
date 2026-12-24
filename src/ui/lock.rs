@@ -369,7 +369,7 @@ pub fn lock_screen(win: &Window) {
                     unlocked(&win);
                 } else {
                     let left = lock::lockout_remaining();
-                    p.set_message(&if left > 0 { lockout_text(left) } else { if r == lock::PinResult::Keyring { t("Couldn't open the keyring to keep your router logins safe.").into() } else { t("Wrong PIN").into() } }, true);
+                    p.set_message(&if left > 0 { lockout_text(left) } else { refused(r).into() }, true);
                     p.shake();
                 }
             });
@@ -474,6 +474,15 @@ fn forgot_pin(win: &Window, p: &Rc<Pad>) {
 
 // ---------------------------------------------------------------- PIN screens
 
+/// Why the PIN didn't open the lock.
+fn refused(r: lock::PinResult) -> &'static str {
+    match r {
+        lock::PinResult::Keyring => t("This phone's keyring didn't answer, so the PIN couldn't be checked. Try again."),
+        lock::PinResult::KeyGone => t("What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over."),
+        _ => t("Wrong PIN"),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Request {
     Enable,
@@ -540,7 +549,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                         busy.set(false);
                         if r != lock::PinResult::Ok {
                             let left = lock::lockout_remaining();
-                            wrong(&if left > 0 { lockout_text(left) } else if r == lock::PinResult::Keyring { t("Couldn't open the keyring to keep your router logins safe.").into() } else { t("Wrong PIN").into() });
+                            wrong(&if left > 0 { lockout_text(left) } else { refused(r).into() });
                             return;
                         }
                         p.pin.borrow_mut().clear();
@@ -548,9 +557,25 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                         p.confirm.set_visible(false);
                         if req == Request::Disable {
                             // Secrets go back to keyring-only encryption, then every lock key is forgotten.
-                            match routers::unseal_all() {
-                                Ok(()) => {
-                                    lock::disable();
+                            busy.set(true);
+                            let off = rt::run(async {
+                                tokio::task::spawn_blocking(|| {
+                                    routers::unseal_all()?;
+                                    let off = lock::disable();
+                                    if !off {
+                                        // Still on: sealed with the PIN again, as before.
+                                        let _ = routers::reseal_all();
+                                    }
+                                    anyhow::Ok(off)
+                                })
+                                .await
+                                .unwrap_or(Ok(false))
+                            })
+                            .await;
+                            busy.set(false);
+                            match off {
+                                Ok(false) => wrong(t("This phone's keyring didn't answer, so the lock is still on. Try again.")),
+                                Ok(true) => {
                                     prefs::update(|p| {
                                         p.lock_changes = false;
                                         p.background_checks = false;
@@ -761,7 +786,7 @@ async fn confirm_prompt(win: &Window) -> bool {
                     finish(true);
                 } else {
                     let left = lock::lockout_remaining();
-                    p.set_message(&if left > 0 { lockout_text(left) } else { if r == lock::PinResult::Keyring { t("Couldn't open the keyring to keep your router logins safe.").into() } else { t("Wrong PIN").into() } }, true);
+                    p.set_message(&if left > 0 { lockout_text(left) } else { refused(r).into() }, true);
                     p.shake();
                 }
             });

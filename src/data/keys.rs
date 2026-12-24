@@ -182,6 +182,7 @@ pub fn unb64(s: &str) -> Option<Vec<u8>> {
 
 /// A saved secret, encrypted with the credentials key ("" stays "").
 pub fn encrypt_secret(plain: &str) -> anyhow::Result<String> {
+    super::guard::ask_again();
     if plain.is_empty() {
         return Ok(String::new());
     }
