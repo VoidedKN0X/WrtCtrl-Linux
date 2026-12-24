@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-24">
+      <description>
+        <p>If your phone's keyring doesn't answer while you turn off the app lock, the lock stays on and your router logins stay as they were. If the key your PIN is checked with is lost, WrtCtrl says so and no longer calls your PIN wrong. After wrong PINs, a wait that is over no longer starts again when you open WrtCtrl again.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-23">
       <description>
         <p>"Forgot PIN?" now erases everything WrtCtrl keeps on this phone (routers, names and notes, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.</p>
