@@ -297,6 +297,7 @@ const CRITICAL_SERVICES: [&str; 8] = ["network", "firewall", "uhttpd", "rpcd", "
 pub fn open_services(win: &Window) {
     let (page, _, body) = parts::screen(t("Services"));
     let search = gtk::SearchEntry::builder().placeholder_text(t("Find a service")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
+    search.update_property(&[gtk::accessible::Property::Label(t("Find a service"))]);
     body.append(&search);
     let data: Rc<RefCell<Vec<Service>>> = Rc::new(RefCell::new(vec![]));
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -605,6 +606,7 @@ impl LogFilter {
 pub fn open_logs(win: &Window) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search the log")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
+    search.update_property(&[gtk::accessible::Property::Label(t("Search the log"))]);
     body.append(&search);
     let filter = Rc::new(Cell::new(LogFilter::All));
     let lines: Rc<RefCell<Vec<LogLine>>> = Rc::new(RefCell::new(vec![]));

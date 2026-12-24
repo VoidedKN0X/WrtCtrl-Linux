@@ -97,6 +97,7 @@ async fn load_list(client: crate::api::Ubus) -> Result<Vec<NetClient>, RouterErr
 pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let outer = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Name, IP, MAC or vendor")).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
+    search.update_property(&[gtk::accessible::Property::Label(t("Name, IP, MAC or vendor"))]);
     outer.append(&search);
     let chips_holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.append(&chips_holder);

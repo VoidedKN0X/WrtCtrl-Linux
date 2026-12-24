@@ -6,6 +6,8 @@ pub mod apply;
 pub mod clients;
 pub mod history;
 pub mod home;
+#[allow(dead_code)] // shared file, not every app uses all of it
+pub mod cover;
 pub mod lock;
 pub mod network;
 pub mod network_more;

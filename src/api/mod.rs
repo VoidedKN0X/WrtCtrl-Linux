@@ -13,6 +13,7 @@
 pub mod calls;
 pub mod changes;
 pub mod clients;
+pub mod dial;
 pub mod extras;
 pub mod history;
 pub mod json;

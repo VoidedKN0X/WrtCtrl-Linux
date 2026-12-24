@@ -35,8 +35,8 @@ impl Window {
             .default_height(800)
             .width_request(360)
             .height_request(294)
-            .content(&overlay)
             .build();
+        crate::ui::cover::install(&win, &overlay);
         crate::rt::watch_touch(&win);
         // Test builds, WRTCTRL_DEBUG=frames: how many frames were drawn and how long they took, every 4 s.
         if crate::test_env("WRTCTRL_DEBUG").is_ok_and(|v| v == "frames") {
