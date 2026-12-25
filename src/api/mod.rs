@@ -416,7 +416,7 @@ impl Ubus {
             *g = Some(s.clone());
         }
         if !self.0.router.id.is_empty() {
-            routers::save_secrets(&self.0.router.id, &s);
+            routers::save_session(&self.0.router, &s);
         }
     }
 

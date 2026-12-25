@@ -395,12 +395,20 @@ pub fn update(id: &str, change: impl FnOnce(&mut Router)) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Saves new secrets for `id` (signing in again). Any thread. While locked with sealing on, nothing is
+/// Whether [router], signed in to with [used], is still in [list] like that. The answer to a sign-in may come after
+/// the router was removed, or got another address, name or password ([saved]): then it isn't this router's any more.
+fn still_the_login(list: &[Router], saved: Option<&str>, router: &Router, used: &str) -> bool {
+    saved == Some(used) && list.iter().any(|x| x.id == router.id && x.url == router.url && x.username == router.username)
+}
+
+/// Saves the session of a new sign-in to `router`. Any thread. While locked with sealing on, nothing is
 /// written (what's stored stays).
-pub fn save_secrets(id: &str, s: &Secrets) {
+pub fn save_session(router: &Router, s: &Secrets) {
     let _g = FILE_LOCK.lock();
     let mut f = read_file();
-    if !f.routers.iter().any(|x| x.id == id) {
+    let id = router.id.as_str();
+    let password = f.secrets.get(id).and_then(|x| dec(&x.password).ok());
+    if !still_the_login(&f.routers, password.as_deref(), router, &s.password) {
         return;
     }
     let seal = seal_policy();
@@ -478,6 +486,23 @@ fn reseal(seal: bool) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::address::{normalize, origin};
+    use super::{Router, still_the_login};
+
+    #[test]
+    fn a_late_sign_in_doesnt_replace_a_changed_router() {
+        let r = Router { id: "a".into(), url: "https://router.example".into(), username: "root".into(), ..Default::default() };
+        let with = |f: fn(&mut Router)| {
+            let mut x = r.clone();
+            f(&mut x);
+            vec![x]
+        };
+        assert!(still_the_login(&with(|x| x.name = "New name".into()), Some("one"), &r, "one"));
+        assert!(!still_the_login(&with(|_| ()), Some("two"), &r, "one"), "a new password");
+        assert!(!still_the_login(&with(|_| ()), None, &r, "one"), "one that can't be read");
+        assert!(!still_the_login(&with(|x| x.url = "https://other.example".into()), Some("one"), &r, "one"));
+        assert!(!still_the_login(&with(|x| x.username = "guest".into()), Some("one"), &r, "one"));
+        assert!(!still_the_login(&[], Some("one"), &r, "one"), "removed");
+    }
 
     #[test]
     fn addresses() {
