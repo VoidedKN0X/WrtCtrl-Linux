@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::intact::{self, State};
+
 /// Notification events (NotifyEvent names).
 pub const EVENTS: [&str; 5] = ["UNREACHABLE", "WAN_DOWN", "WAN_UP", "NEW_DEVICE", "UPDATES"];
 pub const INTERVALS: [u32; 4] = [15, 30, 60, 120];
@@ -140,7 +142,7 @@ pub fn load() -> Prefs {
     if let Some(p) = CACHE.try_with(|c| c.borrow().clone()).ok().flatten() {
         return p;
     }
-    let p: Prefs = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice::<Prefs>(&b).ok()).unwrap_or_default().clamp();
+    let p = read();
     let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
     p
 }
@@ -153,19 +155,25 @@ pub fn reload() -> Prefs {
 
 /// Reads the file directly, without any cache (Tokio threads).
 pub fn read() -> Prefs {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice::<Prefs>(&b).ok()).unwrap_or_default().clamp()
+    let (p, state) = intact::load_checked::<Prefs>(&path());
+    let p = p.clamp();
+    if !state.suspect() {
+        return p;
+    }
+    // What may have been stricter than it is at the start is so now.
+    let p = Prefs { lock_changes: true, background_checks: false, ..p };
+    if state == State::Damaged {
+        // (A copy of the file as it was is kept, intact.rs.)
+        if let Ok(j) = serde_json::to_vec_pretty(&p) {
+            let _ = intact::write(&path(), &j);
+        }
+    }
+    p
 }
 
 pub fn save(p: &Prefs) {
-    let path = path();
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
     if let Ok(j) = serde_json::to_vec_pretty(p) {
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
-        }
+        let _ = intact::write(&path(), &j);
     }
     let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
     let list: Vec<_> = WATCHERS

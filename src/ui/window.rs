@@ -7,6 +7,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
+use crate::i18n::t;
+
 #[derive(Clone)]
 pub struct Window(Rc<Inner>);
 
@@ -177,6 +179,7 @@ impl Window {
         } else {
             crate::data::session::refresh_access(false);
         }
+        tell_unreadable(self.widget());
     }
 
     /// Debugging aid (WRTCTRL_DEBUG=size): lists the deepest widgets wider than a phone screen.
@@ -220,4 +223,18 @@ impl Window {
             self.0.nav.replace(&[crate::ui::home::page(self)]);
         }
     }
+}
+
+/// Says once what of the app's own files couldn't be read.
+/// Not behind the app lock: the note stays until it is unlocked (lock.rs asks again then).
+pub fn tell_unreadable(win: &adw::ApplicationWindow) {
+    if crate::ui::cover::shown(win) {
+        return;
+    }
+    let dir = crate::data::prefs::dir();
+    crate::ui::unreadable::tell(win, &[
+        (dir.join("settings.json"), t("Settings: some are back to what they were at the start, so notifications may be off, and with the app lock changes ask for confirmation. Check them.")),
+        (dir.join("routers.json"), t("Routers: one may be missing (add it again), and the others are read-only now, until you turn that off.")),
+        (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
+    ]);
 }

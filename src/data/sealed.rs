@@ -55,12 +55,7 @@ fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 /// Writes `bytes` to `tmp`, syncs it and renames it over `target` in one step.
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(d) = target.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    let tmp = tmp_of(target);
-    write_synced(&tmp, bytes)?;
-    std::fs::rename(&tmp, target)
+    crate::intact::write(target, bytes)
 }
 
 fn tmp_of(target: &Path) -> PathBuf {

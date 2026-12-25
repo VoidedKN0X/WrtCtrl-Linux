@@ -33,9 +33,11 @@ pub fn active() -> Option<Router> {
     list.iter().find(|s| s.id == id).cloned().or_else(|| list.first().cloned())
 }
 
-/// True while the app is locked and the logins are sealed: no client until the next unlock.
+/// True while the app is locked and the logins are sealed: no client until the next unlock. Goes by the settings:
+/// looking at the logins themselves asks the keyring, and the window would wait for that. (A login that is
+/// still sealed with background checks on gives [RouterError::Locked] when it is used.)
 pub fn blocked() -> bool {
-    lock::enabled() && !lock::is_open() && routers::any_sealed()
+    !lock::is_open() && routers::seal_policy()
 }
 
 /// The ubus client of the active router, or None (no router, or locked with sealed logins).

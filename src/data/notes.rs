@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::data::keys;
 use crate::data::sealed::{self, sanitize};
+use crate::intact;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -91,13 +92,20 @@ fn write(router_id: &str, json: &str) -> bool {
     }
 }
 
+/// What can't be read costs only itself, and a copy of the file is kept (intact.rs). None: that copy couldn't
+/// be made, so nothing may be written over the file.
+fn parse(router_id: &str, text: &str) -> Option<BTreeMap<String, ClientNote>> {
+    let (map, state) = intact::parse(&file(router_id), text.as_bytes());
+    (state != intact::State::Untouchable).then_some(map)
+}
+
 /// Every nickname and note of `router_id`'s devices, by MAC address. Empty when they can't be opened
 /// (see [is_unreadable]).
 pub fn all(router_id: &str) -> BTreeMap<String, ClientNote> {
     let _g = STORE.lock();
     let text = read(router_id);
     mark(router_id, text.is_none());
-    text.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    text.and_then(|t| parse(router_id, &t)).unwrap_or_default()
 }
 
 /// Saves the nickname and note of `mac`. False when nothing was saved: the saved notes can't be
@@ -109,7 +117,7 @@ pub fn set(router_id: &str, mac: &str, note: ClientNote) -> bool {
         return false;
     };
     mark(router_id, false);
-    let mut map: BTreeMap<String, ClientNote> = serde_json::from_str(&text).unwrap_or_default();
+    let Some(mut map) = parse(router_id, &text) else { return false };
     if note.nickname.trim().is_empty() && note.note.trim().is_empty() {
         map.remove(mac);
     } else {
