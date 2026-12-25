@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-25)
+
+What the background check already told is remembered while this phone's keyring doesn't answer, so the same notification doesn't come at every check, and it is never written as an ordinary file; something told only during that time can come once more after WrtCtrl was closed. Notes about devices saved during that time are an ordinary file until the keyring answers; they are now encrypted as soon as it does, instead of at the next start. The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Fingerprint not tried.
+
 ## v1.0.20 (2026-12-25)
 
 With the app lock on, WrtCtrl no longer stays away for a long time when the phone's keyring doesn't answer: the PIN page shows at once, and says when the keyring is what it is waiting for. A damaged file on this phone (settings, saved routers or device notes) no longer makes WrtCtrl start over without a word: what can still be read stays, the damaged file is kept as a copy, and you are told once; routers from a damaged list are read-only until you change that. **Security:** when the app lock's own file is damaged or gone, WrtCtrl stays locked with your PIN, or waits for the phone's keyring.
