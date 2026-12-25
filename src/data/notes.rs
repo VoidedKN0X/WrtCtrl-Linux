@@ -73,10 +73,8 @@ fn read(router_id: &str) -> Option<String> {
     sealed::open(&key, &bytes).and_then(|b| String::from_utf8(b).ok())
 }
 
-/// Runs [seal] on the notes' folder while no note is being saved.
-pub fn sealing(seal: fn(&std::path::Path) -> bool) -> bool {
-    // (Asked before: whoever saves a note doesn't wait for the keyring because of this.)
-    let _ = keys::get(keys::DATA, false);
+/// Runs [seal] on the notes' folder while no note is being saved. [seal] must not ask the keyring.
+pub fn sealing(seal: impl FnOnce(&std::path::Path) -> bool) -> bool {
     let _g = STORE.lock();
     seal(&dir())
 }

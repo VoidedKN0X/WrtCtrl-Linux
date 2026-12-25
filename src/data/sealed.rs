@@ -191,11 +191,18 @@ fn save_checks() -> bool {
 /// Seals the ordinary files (written while the keyring was unavailable), and saves what still waits. False: the
 /// keyring didn't answer. Off the main thread.
 pub fn seal_existing() -> bool {
-    let checks = save_checks() && seal_dir(&check_dir());
-    crate::data::notes::sealing(seal_dir) && checks
+    // Asked once, before the locks: nobody waits for the keyring because of this.
+    let key = keys::get(keys::DATA, true).ok();
+    let checks = CHECKS.save(&check_dir(), key) && {
+        // (Held: an ordinary file from before never goes over one that was just saved.)
+        let _g = CHECKS.0.lock().unwrap();
+        seal_dir(&check_dir(), key)
+    };
+    crate::data::notes::sealing(|dir| seal_dir(dir, key)) && checks
 }
 
-fn seal_dir(dir: &Path) -> bool {
+/// Without a key it only looks whether something ordinary is left.
+fn seal_dir(dir: &Path, key: Option<[u8; 32]>) -> bool {
     let Ok(rd) = std::fs::read_dir(dir) else { return true };
     let files: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
     for f in files.iter().filter(|f| f.to_string_lossy().ends_with(".tmp")) {
@@ -205,7 +212,7 @@ fn seal_dir(dir: &Path) -> bool {
     if ordinary.is_empty() {
         return true;
     }
-    let Ok(k) = keys::get(keys::DATA, true) else { return false };
+    let Some(k) = key else { return false };
     ordinary.into_iter().filter(|f| !seal_in_place(&k, f)).count() == 0
 }
 
@@ -241,6 +248,13 @@ mod tests {
         c.forget("one");
         std::fs::remove_file(&file).unwrap();
         assert_eq!(c.get(&d, "one", silent), Ok(None));
+        // An ordinary file waits for the key, and is left as it was until then.
+        std::fs::write(d.join("old.json"), "old").unwrap();
+        assert!(!seal_dir(&d, None));
+        assert_eq!(std::fs::read(d.join("old.json")).unwrap(), b"old");
+        assert!(seal_dir(&d, Some([7; 32])));
+        assert_eq!(open(&[7; 32], &std::fs::read(d.join("old.json")).unwrap()).unwrap(), b"old");
+        assert!(seal_dir(&d, None), "nothing ordinary left");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
