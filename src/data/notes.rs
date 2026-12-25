@@ -73,6 +73,14 @@ fn read(router_id: &str) -> Option<String> {
     sealed::open(&key, &bytes).and_then(|b| String::from_utf8(b).ok())
 }
 
+/// Runs [seal] on the notes' folder while no note is being saved.
+pub fn sealing(seal: fn(&std::path::Path) -> bool) -> bool {
+    // (Asked before: whoever saves a note doesn't wait for the keyring because of this.)
+    let _ = keys::get(keys::DATA, false);
+    let _g = STORE.lock();
+    seal(&dir())
+}
+
 fn write(router_id: &str, json: &str) -> bool {
     let p = file(router_id);
     let existing = std::fs::read(&p).ok();
@@ -87,6 +95,7 @@ fn write(router_id: &str, json: &str) -> bool {
             if existing.as_deref().is_some_and(sealed::is_sealed) {
                 return false;
             }
+            super::later::later(sealed::seal_existing);
             sealed::write_atomic(&p, json.as_bytes()).is_ok()
         }
     }

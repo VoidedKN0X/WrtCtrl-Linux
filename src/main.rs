@@ -107,6 +107,7 @@ fn main() -> gtk::glib::ExitCode {
         ntfyctrl::install_action(app, notify::on_wake);
         notify::start(app);
     });
+    app.connect_shutdown(|_| data::later::last_try(data::sealed::seal_existing));
     app.connect_command_line(|app, cl| {
         let args: Vec<String> = cl.arguments().iter().map(|a| a.to_string_lossy().to_string()).collect();
         let background = args.iter().any(|a| a == "--background");

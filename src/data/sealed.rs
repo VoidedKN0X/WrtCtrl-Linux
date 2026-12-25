@@ -12,7 +12,9 @@
 //! can be worked out again: a sealed state the data key can't open is dropped, but only when the
 //! keyring answered (never while it can't be reached).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use rand::RngCore;
@@ -110,80 +112,137 @@ pub fn sanitize(id: &str) -> String {
     id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect()
 }
 
-/// The saved state of a router's background check, or None when there is none (readable) yet.
-/// Blocking (keyring): call it off the main thread.
-pub fn read_check(router_id: &str) -> Option<String> {
-    let p = check_file(router_id);
-    let bytes = std::fs::read(&p).ok()?;
-    if !is_sealed(&bytes) {
-        return String::from_utf8(bytes).ok();
-    }
-    match keys::get(keys::DATA, false) {
-        Ok(k) => match open(&k, &bytes) {
-            Some(plain) => String::from_utf8(plain).ok(),
-            None => {
-                // Damaged, or sealed with a key that's gone: it can be worked out again.
-                let _ = std::fs::remove_file(&p);
-                None
-            }
-        },
-        Err(KeyErr::None) => {
+/// What each router's check already told: the last state, and whether it's on the disk. Without it the same
+/// notification would come again at every check while the keyring is silent.
+#[derive(Default)]
+pub struct Checks(Mutex<BTreeMap<String, (String, bool)>>);
+
+static CHECKS: Checks = Checks(Mutex::new(BTreeMap::new()));
+
+/// The keyring can't be asked now, so it isn't known what was told already. (That isn't "nothing".)
+#[derive(Debug, PartialEq)]
+pub struct Unknown;
+
+impl Checks {
+    pub fn get(&self, dir: &Path, id: &str, key: impl FnOnce() -> Result<[u8; 32], KeyErr>) -> Result<Option<String>, Unknown> {
+        if let Some((text, _)) = self.0.lock().unwrap().get(id) {
+            return Ok(Some(text.clone()));
+        }
+        let p = dir.join(format!("{}.json", sanitize(id)));
+        let bytes = match std::fs::read(&p) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(Unknown),
+        };
+        if !is_sealed(&bytes) {
+            // (From an earlier version: sealed with the next save.)
+            return Ok(String::from_utf8(bytes).ok());
+        }
+        let plain = match key() {
+            Ok(k) => open(&k, &bytes),
+            Err(KeyErr::None) => None,
+            Err(KeyErr::Keyring) => return Err(Unknown),
+        };
+        if plain.is_none() {
+            // Damaged, or sealed with a key that's gone: it can be worked out again.
             let _ = std::fs::remove_file(&p);
-            None
         }
-        // The keyring can't be asked now: keep the file for the next time.
-        Err(KeyErr::Keyring) => None,
+        Ok(plain.and_then(|b| String::from_utf8(b).ok()))
+    }
+
+    pub fn set(&self, id: &str, text: String) {
+        self.0.lock().unwrap().insert(id.to_string(), (text, false));
+    }
+
+    /// Writes what isn't on the disk yet; never as an ordinary file. False: something still isn't.
+    pub fn save(&self, dir: &Path, key: Option<[u8; 32]>) -> bool {
+        // (Held while writing: forget() can't come in between and have its file written again.)
+        let mut all = self.0.lock().unwrap();
+        for (id, (text, saved)) in all.iter_mut().filter(|(_, (_, saved))| !saved) {
+            let Some(k) = key else { return false };
+            *saved = write_sealed_checked(&k, &dir.join(format!("{}.json", sanitize(id))), text.as_bytes());
+        }
+        all.values().all(|(_, saved)| *saved)
+    }
+
+    pub fn forget(&self, id: &str) {
+        self.0.lock().unwrap().remove(id);
     }
 }
 
-/// Saves a router's background check state, sealed when there is a data key.
+/// The saved state of a router's background check, None when there is none yet.
+/// Blocking (keyring): call it off the main thread.
+pub fn read_check(router_id: &str) -> Result<Option<String>, Unknown> {
+    CHECKS.get(&check_dir(), router_id, || keys::get(keys::DATA, false))
+}
+
+/// Keeps a router's background check state, on the disk as soon as the keyring answers.
 pub fn write_check(router_id: &str, text: &str) {
-    let p = check_file(router_id);
-    match keys::get(keys::DATA, true) {
-        Ok(k) => {
-            if !write_sealed_checked(&k, &p, text.as_bytes()) {
-                crate::debug("sealed: couldn't write the check state");
-            }
-        }
-        Err(_) => {
-            // Without the keyring: an ordinary file, but never over a sealed one (it may open later).
-            let sealed = std::fs::read(&p).map(|b| is_sealed(&b)).unwrap_or(false);
-            if !sealed {
-                let _ = write_atomic(&p, text.as_bytes());
-            }
-        }
+    CHECKS.set(router_id, text.to_string());
+    if !save_checks() {
+        super::later::later(seal_existing);
     }
 }
 
-/// Seals the ordinary state files (written while the keyring was unavailable). Off the main thread.
-pub fn seal_existing() {
-    seal_dir(&check_dir());
-    seal_dir(&crate::data::notes::dir());
+fn save_checks() -> bool {
+    CHECKS.save(&check_dir(), keys::get(keys::DATA, true).ok())
 }
 
-fn seal_dir(dir: &Path) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+/// Seals the ordinary files (written while the keyring was unavailable), and saves what still waits. False: the
+/// keyring didn't answer. Off the main thread.
+pub fn seal_existing() -> bool {
+    let checks = save_checks() && seal_dir(&check_dir());
+    crate::data::notes::sealing(seal_dir) && checks
+}
+
+fn seal_dir(dir: &Path) -> bool {
+    let Ok(rd) = std::fs::read_dir(dir) else { return true };
     let files: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
     for f in files.iter().filter(|f| f.to_string_lossy().ends_with(".tmp")) {
         let _ = std::fs::remove_file(f);
     }
     let ordinary: Vec<&PathBuf> = files.iter().filter(|f| f.extension().is_some_and(|e| e == "json") && std::fs::read(f).map(|b| !is_sealed(&b)).unwrap_or(false)).collect();
     if ordinary.is_empty() {
-        return;
+        return true;
     }
-    let Ok(k) = keys::get(keys::DATA, true) else { return };
-    for f in ordinary {
-        seal_in_place(&k, f);
-    }
+    let Ok(k) = keys::get(keys::DATA, true) else { return false };
+    ordinary.into_iter().filter(|f| !seal_in_place(&k, f)).count() == 0
 }
 
 pub fn forget_router(router_id: &str) {
+    CHECKS.forget(router_id);
     let _ = std::fs::remove_file(check_file(router_id));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_silent_keyring_forgets_nothing() {
+        let d = std::env::temp_dir().join(format!("wrtctrl-checks-{}", std::process::id()));
+        let file = d.join("one.json");
+        let silent = || Err(KeyErr::Keyring);
+        let c = Checks::default();
+        assert_eq!(c.get(&d, "one", silent), Ok(None), "never checked");
+        // Silent: what was told stays known, and nothing is written in the open.
+        c.set("one", "told".into());
+        assert!(!c.save(&d, None));
+        assert!(!file.exists());
+        assert_eq!(c.get(&d, "one", silent), Ok(Some("told".into())));
+        // It answers.
+        assert!(c.save(&d, Some([7; 32])));
+        assert!(is_sealed(&std::fs::read(&file).unwrap()));
+        // A new start while it's silent again: not "nothing told yet".
+        let new = Checks::default();
+        assert_eq!(new.get(&d, "one", silent), Err(Unknown));
+        assert_eq!(new.get(&d, "one", || Ok([7; 32])), Ok(Some("told".into())));
+        // Removed: also from memory.
+        c.forget("one");
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(c.get(&d, "one", silent), Ok(None));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn seal_open_checked() {

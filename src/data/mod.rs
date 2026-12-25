@@ -3,6 +3,7 @@ pub mod away;
 pub mod backup;
 pub mod guard;
 pub mod keys;
+pub mod later;
 pub mod lock;
 #[allow(dead_code)]
 pub mod lockstate;

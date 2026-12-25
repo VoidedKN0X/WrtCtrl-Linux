@@ -217,7 +217,12 @@ fn p_updates(n: i64, name: &str) -> String {
 
 /// The last check of a router (for the settings screen). Blocking (keyring): off the main thread.
 pub fn last_check(router_id: &str) -> CheckState {
-    sealed::read_check(router_id).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    told(router_id).unwrap_or_default()
+}
+
+/// Like [last_check]; Err when that can't be read now because the keyring is silent.
+fn told(router_id: &str) -> Result<CheckState, sealed::Unknown> {
+    Ok(sealed::read_check(router_id)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
 }
 
 fn save_check(router_id: &str, st: &CheckState) {
@@ -257,8 +262,13 @@ async fn run_checks() -> Vec<(String, Vec<Alert>, Vec<String>, CheckState)> {
     for r in routers::current() {
         let client = crate::api::client(&r);
         let id = r.id.clone();
-        let prev = tokio::task::spawn_blocking(move || last_check(&id)).await.unwrap_or_default();
+        // What was told already isn't known while the keyring is silent: the next check, then.
+        let Ok(Ok(prev)) = tokio::task::spawn_blocking(move || told(&id)).await else { continue };
         let mut res = check_router(&r, &client, &p, prev).await;
+        // Removed while it was being checked: nothing is told or kept about it.
+        if !routers::current().iter().any(|x| x.id == r.id) {
+            continue;
+        }
         for k in &res.cancel {
             res.state.posted.remove(k);
         }
@@ -624,7 +634,11 @@ pub fn start(app: &adw::Application) {
     apply();
     load_last_checks(|| {});
     // What older runs left as ordinary files (without the keyring) is sealed in the background.
-    rt::rt().spawn_blocking(sealed::seal_existing);
+    rt::rt().spawn_blocking(|| {
+        if !sealed::seal_existing() {
+            crate::data::later::later(sealed::seal_existing);
+        }
+    });
     if prefs::load().notify_polling && !crate::ntfyctrl::in_use() {
         // A first check soon after start (login), so nothing waits for the first interval.
         glib::timeout_add_seconds_local_once(20, check_now);
