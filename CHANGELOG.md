@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-25)
+
+Security: while WrtCtrl is locked, open menus and windows are hidden too.
+
 ## v1.0.18 (2026-12-24)
 
 If your phone's keyring doesn't answer while you turn off the app lock, the lock stays on and your router logins stay as they were. If the key your PIN is checked with is lost, WrtCtrl says so and no longer calls your PIN wrong. After wrong PINs, a wait that is over no longer starts again when you open WrtCtrl again.
