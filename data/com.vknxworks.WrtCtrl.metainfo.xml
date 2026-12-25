@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.20" date="2026-12-25">
+      <description>
+        <p>With the app lock on, WrtCtrl no longer stays away for a long time when the phone's keyring doesn't answer: the PIN page shows at once, and says when the keyring is what it is waiting for. A damaged file on this phone (settings, saved routers or device notes) no longer makes WrtCtrl start over without a word: what can still be read stays, the damaged file is kept as a copy, and you are told once; routers from a damaged list are read-only until you change that. Security: when the app lock's own file is damaged or gone, WrtCtrl stays locked with your PIN, or waits for the phone's keyring.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.20</url>
+    </release>
     <release version="1.0.19" date="2026-12-25">
       <description>
         <p>Security: while WrtCtrl is locked, open menus and windows are hidden too.</p>
