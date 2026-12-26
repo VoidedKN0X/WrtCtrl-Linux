@@ -675,7 +675,6 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                         p.show_confirm(false);
                         if req == Request::Disable {
                             let stay = Stay::new(&page);
-                            let at = lock::locks();
                             // Secrets go back to keyring-only encryption, then every lock key is forgotten.
                             busy.set(true);
                             let off = rt::run(async move {
