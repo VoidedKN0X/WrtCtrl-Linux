@@ -40,6 +40,10 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 16px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 16px; }
 .ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
+/* Large text: the room goes to the name of the tab. */
+.ctrl-tabbar.large { margin: 0 8px 12px 8px; }
+.ctrl-tabbar.large .ctrl-tab { min-width: 40px; padding: 0; }
+.ctrl-tabbar.large .ctrl-tab.selected { padding: 0 12px; }
 
 /* Main tab headers (TabTitle): the wordmark on the left, the profile picture on the right, the tab's name below. */
 /* With the header bar's own 6 a side: the wordmark 20 in, the profile picture 20 from the right (Gutter). */

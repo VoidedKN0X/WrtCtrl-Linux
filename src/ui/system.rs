@@ -409,7 +409,7 @@ pub fn open_packages(win: &Window) {
             }
             let acl = session::acl();
             let can_upgrade = session::writable() && acl.can_upgrade_packages();
-            b.append(&gtk::Label::builder().label(f("Package manager: {a0}", &[("a0", &(if pm == PackageManager::Apk { "apk" } else { "opkg" }))]).to_uppercase()).xalign(0.0).css_classes(["status-text", "muted"]).margin_start(20).margin_top(6).margin_bottom(6).build());
+            b.append(&gtk::Label::builder().label(f("Package manager: {a0}", &[("a0", &(if pm == PackageManager::Apk { "apk" } else { "opkg" }))]).to_uppercase()).xalign(0.0).wrap(true).css_classes(["status-text", "muted"]).margin_start(20).margin_top(6).margin_bottom(6).build());
             let warn = parts::card();
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             let i = gtk::Image::from_icon_name("dialog-warning-symbolic");

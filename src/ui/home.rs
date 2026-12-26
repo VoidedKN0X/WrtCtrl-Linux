@@ -54,6 +54,10 @@ pub fn tab_header(win: &Window) -> adw::HeaderBar {
 fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     bar.add_css_class("ctrl-tabbar");
+    // Large text: the room goes to the name of the tab.
+    if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304 * 6 / 5) {
+        bar.add_css_class("large");
+    }
     bar.set_halign(gtk::Align::Center);
     bar.set_valign(gtk::Align::End);
     let mut parts: Vec<(&'static str, gtk::Button, gtk::Image, gtk::Label)> = vec![];

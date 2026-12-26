@@ -326,7 +326,7 @@ fn fill_header(head: &gtk::Box) {
     }
     let line = parts.join(" · ");
     let line = if crate::i18n::language() == "de" { line } else { line.to_lowercase() };
-    b.append(&gtk::Label::builder().label(&line).xalign(0.0).css_classes(["mono", "muted"]).build());
+    b.append(&gtk::Label::builder().label(&line).xalign(0.0).wrap(true).natural_wrap_mode(gtk::NaturalWrapMode::None).css_classes(["mono", "muted"]).build());
     head.append(&b);
 }
 
@@ -624,8 +624,10 @@ fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<
 }
 
 fn stat_cards(s: &Snapshot, mem_warn: u32, storage_warn: u32) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    row.set_homogeneous(true);
+    // (Under each other when the text is so large that three don't fit beside each other.)
+    let large = widgets::large_text();
+    let row = gtk::Box::new(if large { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal }, 10);
+    row.set_homogeneous(!large);
     row.set_margin_start(20);
     row.set_margin_end(20);
     row.set_margin_top(4);
