@@ -468,6 +468,7 @@ fn show_dhcp(win: &Window, b: &gtk::Box, d: DhcpData) {
         // DHCP options handed to the devices of this pool (dnsmasq's dhcp-option, e.g. "6,<DNS server>").
         for o in p.list("dhcp_option") {
             let r = widgets::row(dhcp_option_label(&o), Some(&o), Some("preferences-other-symbolic"));
+            widgets::at_most_12(&r);
             r.add_css_class("mono-subtitle");
             if can_edit {
                 let (w, ps, o2, pool2) = (win.clone(), p.clone(), o.clone(), pool.clone());
@@ -700,6 +701,7 @@ pub fn open_interfaces(win: &Window) {
                 }
                 if !i.errors.is_empty() {
                     let r = widgets::row(t("Errors"), Some(&i.errors.join(", ")), None);
+                    widgets::at_most_12(&r);
                     r.add_css_class("critical-title");
                     g.add(&r);
                 }

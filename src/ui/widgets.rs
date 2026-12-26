@@ -152,13 +152,25 @@ fn prefix_icon(row: &adw::ActionRow, icon: Option<&str>) {
     }
 }
 
+/// For a row whose description comes from a server or a file: that one may be a page long, so it ends after twelve lines.
+pub fn at_most_12(r: &adw::ActionRow) {
+    if large_text() {
+        r.set_subtitle_lines(12);
+    }
+}
+
+/// Text so large (above 1.35 times) that what stands side by side goes under each other, and a longer text gets the lines it needs.
+pub fn large_text() -> bool {
+    gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * 27 / 20
+}
+
 /// A row with a title and optional subtitle and icon. Not tappable.
 pub fn row(title: &str, subtitle: Option<&str>, icon: Option<&str>) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).build();
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&glib::markup_escape_text(s));
     }
-    r.set_subtitle_lines(4);
+    r.set_subtitle_lines(if large_text() { 0 } else { 4 });
     prefix_icon(&r, icon);
     r
 }

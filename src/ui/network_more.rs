@@ -111,7 +111,9 @@ pub fn open_firewall(win: &Window) {
             if z.flag("masq", false) {
                 lines.push(t("Masquerading (NAT)").into());
             }
-            g.add(&widgets::row(&name, Some(&lines.join("\n")), Some("security-medium-symbolic")));
+            let r = widgets::row(&name, Some(&lines.join("\n")), Some("security-medium-symbolic"));
+            widgets::at_most_12(&r);
+            g.add(&r);
         }
         b.append(&g.root);
         let g = Group::new(Some(&f("Traffic rules ({a0})", &[("a0", &rules.len())])));
@@ -557,6 +559,7 @@ pub fn open_tailscale(win: &Window) {
         }
         for h in &st.health {
             let r = widgets::row(t("Tailscale reports"), Some(h), Some("dialog-warning-symbolic"));
+            widgets::at_most_12(&r);
             r.add_css_class("warning-icon");
             g.add(&r);
         }

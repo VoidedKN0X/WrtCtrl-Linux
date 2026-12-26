@@ -12,6 +12,7 @@ mod i18n;
 mod intact;
 mod notify;
 mod ntfyctrl;
+mod refused;
 mod rt;
 mod saved;
 mod theme;
@@ -110,6 +111,7 @@ fn main() -> gtk::glib::ExitCode {
             }
         });
         app.add_action(&open);
+        refused::keep_in(data::prefs::dir().join("refused"));
         // NtfyCtrl wakes WrtCtrl for a push or a due check (see ntfyctrl.rs).
         ntfyctrl::install_action(app, notify::on_wake);
         notify::start(app);
@@ -157,9 +159,14 @@ fn activate(app: &adw::Application, show: bool) {
     }
     // notify::apply holds the app while it keeps running with the window closed (and lets go when
     // that's turned off, so the process ends with its window).
+    // Somebody is here: a login that was refused goes out once more. Not for a window made hidden at login.
+    if show {
+        refused::start_anew();
+    }
     let win = ui::window::Window::new(app);
     win.start();
     if show {
         win.present();
     }
+    win.on_show(refused::start_anew);
 }

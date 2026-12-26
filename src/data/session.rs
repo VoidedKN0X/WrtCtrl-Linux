@@ -133,6 +133,10 @@ pub fn refresh_access(force: bool) {
         call(&ACCESS_WATCHERS);
         return;
     };
+    if force {
+        // "Retry": a login that was refused goes out once more.
+        crate::refused::forget(&client.router().id);
+    }
     ACCESS.with(|a| {
         let mut a = a.borrow_mut();
         a.loading = true;

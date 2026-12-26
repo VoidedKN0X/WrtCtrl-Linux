@@ -91,6 +91,10 @@ impl Window {
     pub fn current() -> Option<Window> {
         CURRENT.with(|c| c.borrow().clone())
     }
+    /// Calls `f` each time the window comes on the screen after it was hidden or closed.
+    pub fn on_show(&self, f: fn()) {
+        self.0.win.connect_show(move |_| f());
+    }
     pub fn present(&self) {
         self.0.win.present();
     }

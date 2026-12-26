@@ -518,7 +518,18 @@ impl Ubus {
             }
             return Err(RouterError::Unauthorized);
         }
+        // Refused before: not sent again by a timer, a tab or a check (see refused.rs).
+        let id = self.0.router.id.as_str();
+        let mark = if id.is_empty() { None } else { routers::login_mark(id) };
+        if mark.as_ref().is_some_and(|m| crate::refused::is(id, m)) {
+            return Err(RouterError::Unauthorized);
+        }
         let r = login(&self.0.http, &self.0.router.url, &self.0.router.username, &s.password).await;
+        match (&r, &mark) {
+            (Err(RouterError::Unauthorized), Some(m)) => crate::refused::remember(id, m),
+            (Ok(_), Some(_)) => crate::refused::forget(id),
+            _ => {}
+        }
         crate::debug(&format!("ubus: sign-in {}", if r.is_ok() { "ok" } else { "failed" }));
         let r = r?;
         self.remember_acl(&r.session, &r.acl);

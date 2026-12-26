@@ -356,6 +356,7 @@ pub fn add(mut router: Router, secrets: &Secrets) -> anyhow::Result<Router> {
         }
         write_file(&f)?;
     }
+    crate::refused::forget(&router.id);
     after_change();
     Ok(router)
 }
@@ -395,6 +396,13 @@ pub fn update(id: &str, change: impl FnOnce(&mut Router)) -> anyhow::Result<()> 
     Ok(())
 }
 
+/// The saved login of `id` as refused.rs knows it: where it goes, and the password as it stands encrypted in the file.
+pub fn login_mark(id: &str) -> Option<String> {
+    let f = read_file();
+    let r = f.routers.iter().find(|r| r.id == id)?;
+    Some(format!("{}\n{}\n{}", r.url, r.username, f.secrets.get(id).filter(|s| !s.password.is_empty())?.password))
+}
+
 /// Whether [router], signed in to with [used], is still in [list] like that. The answer to a sign-in may come after
 /// the router was removed, or got another address, name or password ([saved]): then it isn't this router's any more.
 fn still_the_login(list: &[Router], saved: Option<&str>, router: &Router, used: &str) -> bool {
@@ -430,6 +438,7 @@ pub fn remove(id: &str) -> anyhow::Result<()> {
         f.secrets.remove(id);
         write_file(&f)?;
     }
+    crate::refused::forget(id);
     crate::data::sealed::forget_router(id);
     crate::data::notes::forget(id);
     crate::notify::cancel_router(id);

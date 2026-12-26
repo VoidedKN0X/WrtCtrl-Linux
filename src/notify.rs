@@ -80,6 +80,8 @@ pub struct CheckState {
     /// Checks in a row that couldn't reach the router.
     pub failures: u32,
     pub unreachable_notified: bool,
+    /// Told that the router refused the login: not again before one is taken.
+    pub refused_notified: bool,
     /// The WAN was up at the last check; None before the first.
     pub wan_up: Option<bool>,
     /// Every device seen so far, so only new ones are announced.
@@ -119,6 +121,26 @@ pub fn set_update_count(router_id: &str, n: usize) {
 
 // ---------------------------------------------------------------- the check (Checker.kt)
 
+/// A check that got no answer it could use. A refused login is told at once, and once until one is taken again, also
+/// when the router couldn't be reached just before.
+fn missed(router: &Router, on: bool, prev: CheckState, e: &crate::api::RouterError, now: i64) -> CheckResult {
+    let failures = prev.failures + 1;
+    let refused = matches!(e, crate::api::RouterError::Unauthorized);
+    // Two misses in a row, so a single dropped request doesn't wake anyone.
+    let notify = on && !prev.refused_notified && (refused || (failures >= 2 && !prev.unreachable_notified));
+    let mut post = vec![];
+    if notify {
+        let (key, name, host) = (format!("{}:unreachable", router.id), router.display_name(), router.host());
+        post.push(if refused {
+            Alert { key, severity: Severity::Critical, title: f("{a0} refused the sign-in", &[("a0", &name)]), text: crate::ui::util::error_message(e, &host), open: "overview" }
+        } else {
+            Alert { key, severity: Severity::Critical, title: f("{a0} is unreachable", &[("a0", &name)]), text: f("WrtCtrl couldn’t reach {a0} twice in a row.", &[("a0", &host)]), open: "overview" }
+        });
+    }
+    let state = CheckState { last_check_at: now, last_result: "fail".into(), failures, unreachable_notified: prev.unreachable_notified || (notify && !refused), refused_notified: prev.refused_notified || (notify && refused), ..prev };
+    CheckResult { post, cancel: vec![], state }
+}
+
 /// One background check of one router. Only reads. Runs on Tokio.
 async fn check_router(router: &Router, client: &Ubus, p: &prefs::Prefs, prev: CheckState) -> CheckResult {
     let now = now_ms();
@@ -128,18 +150,11 @@ async fn check_router(router: &Router, client: &Ubus, p: &prefs::Prefs, prev: Ch
     let key = |what: &str| format!("{}:{what}", router.id);
 
     // 1. Reachable, and still able to sign in?
-    if client.call("system", "board", serde_json::json!({}), false).await.is_err() {
-        let failures = prev.failures + 1;
-        // Two misses in a row, so a single dropped request doesn't wake anyone.
-        let notify = failures >= 2 && !prev.unreachable_notified && p.event_on(EV_UNREACHABLE);
-        if notify {
-            post.push(Alert { key: key("unreachable"), severity: Severity::Critical, title: f("{a0} is unreachable", &[("a0", &name)]), text: f("WrtCtrl couldn’t reach {a0} twice in a row.", &[("a0", &router.host())]), open: "overview" });
-        }
-        let state = CheckState { last_check_at: now, last_result: "fail".into(), failures, unreachable_notified: prev.unreachable_notified || notify, ..prev };
-        return CheckResult { post, cancel, state };
+    if let Err(e) = client.call("system", "board", serde_json::json!({}), false).await {
+        return missed(router, p.event_on(EV_UNREACHABLE), prev, &e, now);
     }
-    let mut state = CheckState { last_check_at: now, last_result: "ok".into(), failures: 0, unreachable_notified: false, ..prev.clone() };
-    if prev.unreachable_notified {
+    let mut state = CheckState { last_check_at: now, last_result: "ok".into(), failures: 0, unreachable_notified: false, refused_notified: false, ..prev.clone() };
+    if prev.unreachable_notified || prev.refused_notified {
         cancel.push(key("unreachable"));
     }
 
@@ -658,5 +673,28 @@ fn installed_exe(name: &str) -> String {
         local.display().to_string()
     } else {
         name.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_login_is_told_once() {
+        use crate::api::RouterError;
+        let router = Router { id: "one".into(), name: "Attic".into(), ..Default::default() };
+        let mut state = CheckState::default();
+        let mut check = |e: RouterError| {
+            let r = missed(&router, true, state.clone(), &e, 1);
+            state = r.state;
+            r.post.iter().map(|a| a.title.clone()).collect::<Vec<_>>()
+        };
+        let away = || RouterError::Unreachable("x".into());
+        assert_eq!((check(away()), check(away()), check(away())), (vec![], vec!["Attic is unreachable".to_string()], vec![]));
+        assert_eq!(check(RouterError::Unauthorized), ["Attic refused the sign-in"]);
+        for e in [RouterError::Unauthorized, away(), RouterError::Unauthorized] {
+            assert!(check(e).is_empty());
+        }
     }
 }

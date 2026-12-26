@@ -205,6 +205,9 @@ impl Pad {
             let b = gtk::Button::builder().label(*k).css_classes(["pin-key"]).build();
             if *k == "⌫" {
                 b.set_tooltip_text(Some(t("Delete")));
+                // (A tooltip alone isn't read out as the name of the key, and the sign on it would go first.)
+                b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+                b.update_property(&[gtk::accessible::Property::Label(t("Delete"))]);
                 b.add_css_class("flat");
             }
             let (me, changed, k) = (self.clone(), changed.clone(), k.to_string());
@@ -603,6 +606,8 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
     let step = Rc::new(Cell::new(if req == Request::Enable { 1 } else { 0 }));
     let first = Rc::new(RefCell::new(String::new()));
     let busy = Rc::new(Cell::new(false));
+    // How often the app had been locked when the current PIN was checked.
+    let known = Rc::new(Cell::new(0));
     let intro = Rc::new(intro);
     let message: Rc<dyn Fn() -> String> = {
         let (step, intro) = (step.clone(), intro.clone());
@@ -646,6 +651,15 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
             if pin.len() < lock::PIN_MIN {
                 return;
             }
+            // Locked since the current PIN was checked (a finger may have opened it again): that one is asked first once more.
+            if req == Request::Change && step.get() > 0 && lock::locks() != known.get() {
+                first.borrow_mut().clear();
+                step.set(0);
+                p.pin.borrow_mut().clear();
+                p.show_dots(0);
+                p.show_confirm(false);
+                return p.set_message(&message(), false);
+            }
             match step.get() {
                 0 => {
                     busy.set(true);
@@ -653,6 +667,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                     let page = page.clone();
                     // (Before the future starts: a lock in between must count.)
                     let at = lock::locks();
+                    known.set(at);
                     rt::spawn_local(async move {
                         let e = pin.clone();
                         let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::confirm_with_pin(&e, at)).await.unwrap_or(lock::PinResult::Wrong) }).await;
