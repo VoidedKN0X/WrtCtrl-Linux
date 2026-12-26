@@ -42,5 +42,6 @@
 "What couldn't be read was not deleted.": "Wat niet gelezen kon worden, is niet verwijderd.",
 "Settings: some are back to what they were at the start, so notifications may be off, and with the app lock changes ask for confirmation. Check them.": "Instellingen: sommige staan weer zoals in het begin, dus meldingen staan misschien uit, en met de app-vergrendeling vragen wijzigingen om bevestiging. Kijk ze na.",
 "Routers: one may be missing (add it again), and the others are read-only now, until you turn that off.": "Routers: er kan er een ontbreken (voeg hem opnieuw toe), en de andere zijn nu alleen-lezen, tot je dat uitzet.",
-"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?"
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
+ "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
 }

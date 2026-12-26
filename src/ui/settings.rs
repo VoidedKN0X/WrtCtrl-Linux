@@ -86,6 +86,8 @@ fn content(win: &Window) -> gtk::Box {
         let w = win.clone();
         g.add(&widgets::nav_row(t("Change app PIN"), Some(&f("At least {a0} digits, separate from your phone's PIN", &[("a0", &lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || lock_ui::pin_request(&w, lock_ui::Request::Change, || {})));
         let w = win.clone();
+        let me = std::rc::Rc::new(std::cell::OnceCell::new());
+        let me2 = me.clone();
         let bio = widgets::switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours")), Some("auth-fingerprint-symbolic"), lock::biometric_enabled(), move |on| {
             if on == lock::biometric_enabled() {
                 return;
@@ -94,15 +96,36 @@ fn content(win: &Window) -> gtk::Box {
                 lock::disable_biometric();
                 return;
             }
+            let row: gtk::glib::WeakRef<adw::SwitchRow> = me2.get().cloned().unwrap_or_default();
             let w = w.clone();
             rt::spawn_local(async move {
                 if !lock_ui::fingerprint_available().await {
                     w.toast(t("Set up a fingerprint on this phone first"));
-                } else if !(lock_ui::verify_fingerprint().await && lock::enable_biometric(&lock_ui::fingers().await.unwrap_or_default())) {
-                    w.toast(t("Couldn't set up fingerprint unlock"));
+                    if let Some(r) = row.upgrade() {
+                        r.set_active(false);
+                    }
+                    return;
                 }
+                let w2 = w.clone();
+                lock_ui::pin_request(&w, lock_ui::Request::Fingerprint, move || {
+                    let (w, at) = (w2.clone(), lock::locks());
+                    w.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let ok = lock_ui::verify_fingerprint_since(at).await && lock::enable_biometric(&lock_ui::fingers().await.unwrap_or_default());
+                        if !ok && lock::locks() == at {
+                            w.toast(t("Couldn't set up fingerprint unlock"));
+                        }
+                        // (Settings was built again when the PIN page closed: this once more, with the switch as it is.)
+                        if let Some(p) = w.nav().visible_page() {
+                            p.emit_by_name::<()>("showing", &[]);
+                        }
+                    });
+                });
             });
         });
+        me.set(bio.downgrade()).ok();
+        // Left without the PIN: the switch shows the real state again.
+        bio.connect_map(|r| r.set_active(lock::biometric_enabled()));
         g.add(&bio);
         let b2 = bio.clone();
         rt::spawn_local(async move {

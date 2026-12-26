@@ -14,7 +14,7 @@
 //!
 //! Nothing here ever stores the PIN itself.
 
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::{LazyLock, Mutex};
 
 use hmac::Mac;
@@ -353,8 +353,16 @@ pub fn unlock_with_biometric() -> bool {
     true
 }
 
+/// How often the app was locked: a request from before that has ended.
+static LOCKS: AtomicU32 = AtomicU32::new(0);
+
+pub fn locks() -> u32 {
+    LOCKS.load(SeqCst)
+}
+
 /// Wipes the vault key from memory: the app is locked.
 pub fn close() {
+    LOCKS.fetch_add(1, SeqCst);
     clear_confirmed();
     if let Ok(mut v) = VAULT_KEY.lock() {
         if let Some(k) = v.as_mut() {
