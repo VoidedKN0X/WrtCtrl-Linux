@@ -438,8 +438,12 @@ fn throughput() -> (gtk::Box, SetRates) {
         let (value, unit) = down.rsplit_once(' ').map(|(v, u)| (v.to_string(), u.to_string())).unwrap_or((down.clone(), String::new()));
         // The number shrinks to fit inside the ring when it is long (TextAutoSize, 26 to 56 in steps of 2):
         // about 164 wide inside the stroke, less what the unit takes.
-        let unit_w = if unit.is_empty() { 0.0 } else { unit.chars().count() as f64 * 14.5 + 6.0 };
-        let fit = (164.0 - unit_w) / (value.chars().count().max(1) as f64 * 0.55);
+        // With a large text size the unit goes under the number when both don't fit next to each other.
+        let unit_w = if unit.is_empty() { 0.0 } else { unit.chars().count() as f64 * 14.5 * widgets::text_scale() + 6.0 };
+        let each = value.chars().count().max(1) as f64 * 0.55;
+        let beside = (164.0 - unit_w) / each >= 26.0;
+        vrow.set_orientation(if beside { gtk::Orientation::Horizontal } else { gtk::Orientation::Vertical });
+        let fit = if beside { (164.0 - unit_w) / each } else { 100.0 / each };
         let size = ((fit / 2.0).floor() * 2.0).clamp(26.0, 56.0);
         let attrs = gtk::pango::AttrList::new();
         attrs.insert(gtk::pango::AttrSize::new_size_absolute((size * gtk::pango::SCALE as f64) as i32));
@@ -598,8 +602,12 @@ fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<
     c.add_css_class("ctrl-card");
     c.set_hexpand(true);
     c.append(&widgets::label(label));
-    // May shorten only when a large text size leaves too little room for three cards.
+    // (Smaller when a large text size leaves too little room for three cards.)
     let v = gtk::Label::builder().label(value).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["stat-value"]).build();
+    let size = (26.0 * widgets::text_scale()).min(64.0 / (value.chars().count().max(1) as f64 * 0.6));
+    let attrs = gtk::pango::AttrList::new();
+    attrs.insert(gtk::pango::AttrSize::new_size_absolute((size * gtk::pango::SCALE as f64) as i32));
+    v.set_attributes(Some(&attrs));
     if let Some(wp) = warn {
         match parts::usage_class(fraction, wp) {
             "error" => v.add_css_class("error-text"),

@@ -4,7 +4,7 @@
 //! the outcome. Sits above every screen, so it stays visible when the change came from a dialog that
 //! already closed. Also runs changes from the screens ([run]).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::Future;
 
 use adw::prelude::*;
@@ -19,9 +19,26 @@ use crate::ui::window::Window;
 
 thread_local! {
     static OPEN: RefCell<Option<adw::AlertDialog>> = const { RefCell::new(None) };
+    /// While "Confirm the change" asks for the PIN: what would lie over its keypad waits here.
+    static ASKING: Cell<bool> = const { Cell::new(false) };
+    static HELD: RefCell<Option<adw::AlertDialog>> = const { RefCell::new(None) };
+}
+
+/// "Confirm the change" opens (true) or is over (false).
+pub fn asking(win: &Window, on: bool) {
+    ASKING.with(|a| a.set(on));
+    if on {
+        if let Some(d) = OPEN.with(|o| o.take()) {
+            d.force_close();
+            HELD.with(|h| h.replace(Some(d)));
+        }
+    } else if let Some(d) = HELD.with(|h| h.take()) {
+        show(win, d);
+    }
 }
 
 fn close_open() {
+    HELD.with(|h| h.take());
     if let Some(d) = OPEN.with(|o| o.borrow_mut().take()) {
         d.force_close();
     }
@@ -29,6 +46,10 @@ fn close_open() {
 
 fn show(win: &Window, d: adw::AlertDialog) {
     close_open();
+    if ASKING.with(|a| a.get()) {
+        HELD.with(|h| h.replace(Some(d)));
+        return;
+    }
     d.present(Some(win.widget()));
     OPEN.with(|o| o.replace(Some(d)));
 }

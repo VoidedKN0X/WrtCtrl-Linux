@@ -8,7 +8,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 use crate::data::backup::{self, BackupError};
-use crate::data::{lock, prefs, routers, session};
+use crate::data::{fprint, lock, prefs, routers, session};
 use crate::i18n::{f, t};
 use crate::rt;
 use crate::ui::lock as lock_ui;
@@ -99,7 +99,7 @@ fn content(win: &Window) -> gtk::Box {
             let row: gtk::glib::WeakRef<adw::SwitchRow> = me2.get().cloned().unwrap_or_default();
             let w = w.clone();
             rt::spawn_local(async move {
-                if !lock_ui::fingerprint_available().await {
+                if !fprint::available().await {
                     w.toast(t("Set up a fingerprint on this phone first"));
                     if let Some(r) = row.upgrade() {
                         r.set_active(false);
@@ -109,9 +109,10 @@ fn content(win: &Window) -> gtk::Box {
                 let w2 = w.clone();
                 lock_ui::pin_request(&w, lock_ui::Request::Fingerprint, move || {
                     let (w, at) = (w2.clone(), lock::locks());
+                    let front = w.widget().clone();
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = lock_ui::verify_fingerprint_since(at).await && lock::enable_biometric(&lock_ui::fingers().await.unwrap_or_default());
+                        let ok = fprint::ask(None, || lock::locks() == at && front.is_active()).await == fprint::Answer::Match && lock::enable_biometric(&fprint::fingers().await.unwrap_or_default());
                         if !ok && lock::locks() == at {
                             w.toast(t("Couldn't set up fingerprint unlock"));
                         }
@@ -129,7 +130,7 @@ fn content(win: &Window) -> gtk::Box {
         g.add(&bio);
         let b2 = bio.clone();
         rt::spawn_local(async move {
-            if !lock_ui::fingerprint_available().await && !lock::biometric_enabled() {
+            if !fprint::available().await && !lock::biometric_enabled() {
                 b2.set_subtitle(t("Set up a fingerprint on this phone first"));
             }
         });

@@ -19,6 +19,11 @@ pub const BOTTOM_CLEARANCE: i32 = 88;
 
 // ---------------------------------------------------------------- pages
 
+/// How much larger than usual the text is (the phone's text size setting); at least 1.
+pub fn text_scale() -> f64 {
+    gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64 / 98304.0
+}
+
 /// A pushed screen with Android's top bar (ScreenTopBar): a 44 square back button with a thin edge and
 /// the title on the left in the system font, `content` below (put it in [scroll] yourself when it
 /// should scroll). Returns the page and its header (actions go on with pack_end).

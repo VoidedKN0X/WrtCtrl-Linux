@@ -129,7 +129,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (34.0 / crate::ui::widgets::text_scale()) as i32;
         let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
@@ -138,14 +138,36 @@ impl Window {
     /// A toast with an Undo button (a snackbar with an action); `on_undo` runs when it's tapped.
     pub fn toast_undo(&self, text: &str, on_undo: impl Fn() + 'static) {
         let toast = adw::Toast::new("");
-        // Wraps like the plain one: a device's name can be long. The button stays beside it.
-        // In large text the button grows too, so the text gives up room twice ("Rückgängig" fits up to 1.5).
-        let large = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64 / 98304.0;
-        let chars = (24.0 / (large * large)).max(9.0) as i32;
-        toast.set_custom_title(Some(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).xalign(0.0).build()));
+        // Wraps like the plain one: a device's name can be long.
+        let large = crate::ui::widgets::text_scale();
+        let undo = crate::i18n::t("Undo");
+        let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build();
         toast.set_timeout(8);
-        toast.set_button_label(Some(crate::i18n::t("Undo")));
-        toast.connect_button_clicked(move |_| on_undo());
+        if undo.chars().count() as f64 * large <= 15.0 {
+            // In large text the button grows too, so the text gives up room twice.
+            label.set_max_width_chars((24.0 / (large * large)).max(9.0) as i32);
+            toast.set_custom_title(Some(&label));
+            toast.set_button_label(Some(undo));
+            toast.connect_button_clicked(move |_| on_undo());
+        } else {
+            // No room for the button beside the text ("Ongedaan maken" in large text): under it.
+            label.set_max_width_chars((26.0 / large) as i32);
+            let b = gtk::Button::builder().label(undo).css_classes(["raised"]).halign(gtk::Align::Start).build();
+            let me = toast.downgrade();
+            b.connect_clicked(move |_| {
+                on_undo();
+                if let Some(t) = me.upgrade() {
+                    t.dismiss();
+                }
+            });
+            let col = gtk::Box::new(gtk::Orientation::Vertical, 8);
+            col.set_margin_top(10);
+            col.set_margin_bottom(10);
+            col.set_margin_start(10);
+            col.append(&label);
+            col.append(&b);
+            toast.set_custom_title(Some(&col));
+        }
         self.show_toast(toast);
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {

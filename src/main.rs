@@ -92,6 +92,12 @@ fn main() -> gtk::glib::ExitCode {
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());
         app.add_action(&quit);
+        // Test hook: WRTCTRL_TEST_QUIT=5 quits the app 5 seconds after its start.
+        #[cfg(feature = "testhooks")]
+        if let Some(s) = std::env::var("WRTCTRL_TEST_QUIT").ok().and_then(|v| v.parse().ok()) {
+            let a = app.clone();
+            gtk::glib::timeout_add_seconds_local_once(s, move || a.activate_action("quit", None));
+        }
         // A tapped notification or an app shortcut: "overview", "clients", "network", "reboot", …
         let open = gio::SimpleAction::new("open", Some(gtk::glib::VariantTy::STRING));
         let a = app.clone();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod away;
 pub mod backup;
+pub mod fprint;
 pub mod guard;
 pub mod keys;
 pub mod later;

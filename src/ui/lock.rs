@@ -10,6 +10,7 @@ use gtk::gio;
 use gtk::glib;
 
 pub use crate::data::away::expect_return;
+use crate::data::fprint::{self, Answer};
 use crate::data::{away, lock, prefs, routers};
 use crate::i18n::{f, t};
 use crate::rt;
@@ -464,35 +465,38 @@ pub fn lock_screen(win: &Window) {
     let bio = lock::biometric_enabled() && !lock::pin_required();
     finger.set_visible(bio);
     p.bottom.append(&finger);
-    let ask_finger: Rc<dyn Fn()> = {
-        let (p, win, finger) = (p.clone(), win.clone(), finger.clone());
-        Rc::new(move || {
-            if lock::lockout_remaining() > 0 || !finger.is_sensitive() {
-                return;
-            }
-            let (p, win, finger) = (p.clone(), win.clone(), finger.clone());
-            finger.set_sensitive(false);
-            rt::spawn_local(async move {
+    if bio {
+        // Offered on every lock, while this page shows in the window in front.
+        let (p2, f2, win) = (p.clone(), finger.clone(), win.clone());
+        // "Couldn't unlock" goes when the reader is asked again.
+        let said = Rc::new(Cell::new(false));
+        let ask = fprint::offer(&p.root, fprint::Page {
+            fingers: Box::new(|| Some(lock::biometric_fingers()).filter(|_| lock::biometric_enabled() && lock::lockout_remaining() == 0)),
+            asking: {
+                let (f, p, normal, said) = (finger.clone(), p.clone(), normal.clone(), said.clone());
+                Box::new(move |on| {
+                    f.set_sensitive(!on);
+                    if on && said.replace(false) {
+                        p.set_message(&normal(), false);
+                    }
+                })
+            },
+            answer: Box::new(move |a| match a {
+                Answer::Match if SHOWN.with(|s| s.get()) && lock::unlock_with_biometric() => unlocked(&win),
                 // A fingerprint added or removed since turning this on: the PIN is needed.
-                if fingers().await.as_deref() != Some(lock::biometric_fingers().as_str()) {
+                Answer::Changed => {
                     lock::disable_biometric();
-                    finger.set_visible(false);
-                    p.set_message(t("A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again."), true);
-                    return;
+                    f2.set_visible(false);
+                    p2.set_message(t("A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again."), true);
                 }
-                let ok = verify_fingerprint().await;
-                finger.set_sensitive(true);
-                if ok && lock::unlock_with_biometric() {
-                    unlocked(&win);
-                } else {
-                    p.set_message(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
+                Answer::Busy => {}
+                _ => {
+                    said.set(true);
+                    p2.set_message(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
                 }
-            });
-        })
-    };
-    {
-        let a = ask_finger.clone();
-        finger.connect_clicked(move |_| a());
+            }),
+        });
+        finger.connect_clicked(move |_| ask());
     }
     let forgot = gtk::Button::builder().label(t("Forgot PIN?")).css_classes(["flat"]).build();
     p.bottom.append(&forgot);
@@ -503,11 +507,6 @@ pub fn lock_screen(win: &Window) {
     watch_lockout(&p, normal.clone());
     crate::ui::cover::show(win.widget(), &gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build());
     p.root.grab_focus();
-    // Offered straight away on every lock, once the window is on screen.
-    if bio {
-        let a = ask_finger.clone();
-        glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || a());
-    }
 }
 
 fn forgot_pin(win: &Window, p: &Rc<Pad>) {
@@ -777,84 +776,6 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
     p.root.grab_focus();
 }
 
-// ---------------------------------------------------------------- fingerprint through fprintd
-
-fn fprint_call(conn: &gio::DBusConnection, path: &str, iface: &str, method: &str, args: Option<&glib::Variant>) -> impl std::future::Future<Output = Result<glib::Variant, glib::Error>> {
-    conn.call_future(Some("net.reactivated.Fprint"), path, iface, method, args, None, gio::DBusCallFlags::NONE, 5000)
-}
-
-async fn device() -> Option<(gio::DBusConnection, String)> {
-    let conn = gio::bus_get_future(gio::BusType::System).await.ok()?;
-    let dev = fprint_call(&conn, "/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager", "GetDefaultDevice", None).await.ok()?;
-    let (path,) = dev.get::<(glib::variant::ObjectPath,)>()?;
-    Some((conn, path.as_str().to_string()))
-}
-
-/// The fingers enrolled for this user (sorted, comma-separated); None without fprintd or a reader.
-pub async fn fingers() -> Option<String> {
-    let (conn, path) = device().await?;
-    let user = glib::user_name().to_string_lossy().to_string();
-    let v = fprint_call(&conn, &path, "net.reactivated.Fprint.Device", "ListEnrolledFingers", Some(&(user,).to_variant())).await.ok();
-    let mut list: Vec<String> = v.and_then(|v| v.get::<(Vec<String>,)>()).map(|(l,)| l).unwrap_or_default();
-    list.sort();
-    Some(list.join(","))
-}
-
-/// Whether a fingerprint reader with an enrolled finger is there.
-#[allow(dead_code)]
-pub async fn fingerprint_available() -> bool {
-    fingers().await.is_some_and(|f| !f.is_empty())
-}
-
-/// One fingerprint check through fprintd (net.reactivated.Fprint): true on a match.
-pub async fn verify_fingerprint() -> bool {
-    verify_until(std::future::pending()).await
-}
-
-/// The same for a request made when the app had been locked `at` times: it ends when the lock comes on, and the reader is
-/// free again.
-pub async fn verify_fingerprint_since(at: u32) -> bool {
-    verify_until(async move {
-        while lock::locks() == at {
-            glib::timeout_future(std::time::Duration::from_millis(200)).await;
-        }
-    })
-    .await
-        && lock::locks() == at
-}
-
-async fn verify_until(left: impl std::future::Future<Output = ()>) -> bool {
-    let Some((conn, path)) = device().await else { return false };
-    let iface = "net.reactivated.Fprint.Device";
-    let user = glib::user_name().to_string_lossy().to_string();
-    if fprint_call(&conn, &path, iface, "Claim", Some(&(user,).to_variant())).await.is_err() {
-        return false;
-    }
-    let (tx, rx) = async_channel::bounded::<bool>(1);
-    #[allow(deprecated)]
-    let sub = conn.signal_subscribe(Some("net.reactivated.Fprint"), Some(iface), Some("VerifyStatus"), Some(&path), None, gio::DBusSignalFlags::NONE, move |_, _, _, _, _, params| {
-        if let Some((result, done)) = params.get::<(String, bool)>() {
-            if done || result == "verify-match" {
-                let _ = tx.try_send(result == "verify-match");
-            }
-        }
-    });
-    let started = fprint_call(&conn, &path, iface, "VerifyStart", Some(&("any",).to_variant())).await.is_ok();
-    let ok = if started {
-        match futures_util::future::select(Box::pin(rx.recv()), Box::pin(futures_util::future::select(Box::pin(glib::timeout_future_seconds(30)), Box::pin(left)))).await {
-            futures_util::future::Either::Left((Ok(v), _)) => v,
-            _ => false,
-        }
-    } else {
-        false
-    };
-    #[allow(deprecated)]
-    conn.signal_unsubscribe(sub);
-    let _ = fprint_call(&conn, &path, iface, "VerifyStop", None).await;
-    let _ = fprint_call(&conn, &path, iface, "Release", None).await;
-    ok
-}
-
 // ---------------------------------------------------------------- "Confirm changes"
 
 /// Answers the API client's "Confirm changes" requests with the fingerprint or the app PIN.
@@ -868,7 +789,12 @@ pub fn start_confirm_channel() {
     rt::spawn_local(async move {
         while let Ok(answer) = rx.recv().await {
             let ok = match Window::current() {
-                Some(w) if lock::is_open() => confirm_prompt(&w).await,
+                Some(w) if lock::is_open() => {
+                    crate::ui::apply::asking(&w, true);
+                    let ok = confirm_prompt(&w).await;
+                    crate::ui::apply::asking(&w, false);
+                    ok
+                }
                 _ => false,
             };
             let _ = answer.send(ok);
@@ -883,23 +809,29 @@ async fn confirm_prompt(win: &Window) -> bool {
     let normal: Rc<dyn Fn() -> String> = Rc::new(|| t("WrtCtrl is about to change something on your router. Enter your app PIN or use your fingerprint.").into());
     p.set_message(&normal(), false);
     p.show_dots(lock::pin_length());
-    let page = adw::NavigationPage::builder().title(t("Confirm the change")).child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
+    // A dialog, not a page: the change can come from a dialog that is open, which would lie over the keypad.
+    let page = adw::Dialog::builder()
+        .title(t("Confirm the change"))
+        .content_width(420)
+        .content_height(760)
+        .child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).build())
+        .build();
     let done = Rc::new(Cell::new(false));
     let finish: Rc<dyn Fn(bool)> = {
-        let (tx, done, win, page) = (tx.clone(), done.clone(), win.clone(), page.clone());
+        let (tx, done, page) = (tx.clone(), done.clone(), page.downgrade());
         Rc::new(move |ok: bool| {
             if done.replace(true) {
                 return;
             }
-            if win.nav().visible_page().as_ref() == Some(&page) {
-                win.nav().pop();
+            if let Some(d) = page.upgrade() {
+                d.force_close();
             }
             let _ = tx.try_send(ok);
         })
     };
     {
         let f = finish.clone();
-        page.connect_hidden(move |_| f(false));
+        page.connect_closed(move |_| f(false));
     }
     let checking = Rc::new(Cell::new(false));
     let submit: Rc<dyn Fn()> = {
@@ -951,22 +883,29 @@ async fn confirm_prompt(win: &Window) -> bool {
         let finger = gtk::Button::builder().css_classes(["pill"]).build();
         finger.set_child(Some(&adw::ButtonContent::builder().icon_name("auth-fingerprint-symbolic").label(t("Use fingerprint")).build()));
         p.bottom.append(&finger);
-        let (p2, finish, f2) = (p.clone(), finish.clone(), finger.clone());
-        let ask: Rc<dyn Fn()> = Rc::new(move || {
-            let (p, finish, finger) = (p2.clone(), finish.clone(), f2.clone());
-            finger.set_sensitive(false);
-            rt::spawn_local(async move {
-                if fingers().await.as_deref() == Some(lock::biometric_fingers().as_str()) && verify_fingerprint().await {
-                    finish(true);
-                } else {
-                    finger.set_sensitive(true);
-                    p.set_message(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
+        let (p2, finish) = (p.clone(), finish.clone());
+        let said = Rc::new(Cell::new(false));
+        let ask = fprint::offer(&p.root, fprint::Page {
+            fingers: Box::new(|| Some(lock::biometric_fingers()).filter(|_| lock::biometric_enabled())),
+            asking: {
+                let (f, p, normal, said) = (finger.clone(), p.clone(), normal.clone(), said.clone());
+                Box::new(move |on| {
+                    f.set_sensitive(!on);
+                    if on && said.replace(false) {
+                        p.set_message(&normal(), false);
+                    }
+                })
+            },
+            answer: Box::new(move |a| match a {
+                Answer::Match => finish(true),
+                Answer::Busy => {}
+                _ => {
+                    said.set(true);
+                    p2.set_message(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
                 }
-            });
+            }),
         });
-        let a = ask.clone();
-        finger.connect_clicked(move |_| a());
-        glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || ask());
+        finger.connect_clicked(move |_| ask());
     }
     let cancel = gtk::Button::builder().label(t("Cancel")).css_classes(["flat"]).build();
     {
@@ -975,7 +914,7 @@ async fn confirm_prompt(win: &Window) -> bool {
     }
     p.bottom.append(&cancel);
     watch_lockout(&p, normal.clone());
-    win.push(&page);
+    page.present(Some(win.widget()));
     p.root.grab_focus();
     rx.recv().await.unwrap_or(false)
 }
