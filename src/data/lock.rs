@@ -265,10 +265,22 @@ pub enum PinResult {
     Keyring,
     /// What the PIN is checked with is gone. The PIN isn't wrong; not counted.
     KeyGone,
+    /// The PIN was right, but the app locked while it was checked.
+    Locked,
 }
 
 /// Checks `pin` (slow on purpose; call it off the main thread). Every try is counted before it's checked.
 pub fn unlock_with_pin(pin: &str) -> PinResult {
+    check_pin(pin, || true)
+}
+
+/// The same for a question inside the app, made when it had been locked `at` times: the right PIN opens nothing when
+/// the lock came on meanwhile.
+pub fn confirm_with_pin(pin: &str, at: u32) -> PinResult {
+    check_pin(pin, || locks() == at)
+}
+
+fn check_pin(pin: &str, still: impl Fn() -> bool) -> PinResult {
     guard::ask_again();
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
@@ -298,7 +310,16 @@ pub fn unlock_with_pin(pin: &str) -> PinResult {
     if fails > 1 || !MARKED.load(SeqCst) {
         save_mark();
     }
+    // Test hook: WRTCTRL_TEST_SLOW_PIN=3 makes a check take that many seconds.
+    #[cfg(feature = "testhooks")]
+    if let Some(s) = std::env::var("WRTCTRL_TEST_SLOW_PIN").ok().and_then(|v| v.parse().ok()) {
+        std::thread::sleep(std::time::Duration::from_secs(s));
+    }
     if let Ok(mut v) = VAULT_KEY.lock() {
+        // (Asked while it is held: locking counts first and then takes the key away.)
+        if !still() {
+            return PinResult::Locked;
+        }
         *v = Some(k);
     }
     crate::data::reset::cancel();
@@ -377,16 +398,31 @@ pub fn close() {
 /// no PIN that opens it, so that goes first. Blocking (it asks the keyring).
 #[must_use]
 pub fn disable() -> bool {
+    turn_off(|| true)
+}
+
+/// The same for a request made when the app had been locked `at` times: when the lock came on meanwhile, it stays on.
+pub fn disable_since(at: u32) -> bool {
+    turn_off(|| locks() == at)
+}
+
+fn turn_off(still: impl Fn() -> bool) -> bool {
     guard::ask_again();
     if !guard::mark_clear(crate::app_id()) {
         return false;
     }
-    if !FILE.turn_off() {
+    // Test hook: WRTCTRL_TEST_SLOW_OFF=4 makes it take that many seconds.
+    #[cfg(feature = "testhooks")]
+    if let Some(s) = std::env::var("WRTCTRL_TEST_SLOW_OFF").ok().and_then(|v| v.parse().ok()) {
+        std::thread::sleep(std::time::Duration::from_secs(s));
+    }
+    // (The keyring can take long to answer.)
+    if !still() || !FILE.turn_off() {
         save_mark();
         return false;
     }
-    close();
     MARKED.store(false, SeqCst);
+    close();
     keys::delete(keys::LOCK_BIOMETRIC);
     keys::delete(keys::LOCK_PEPPER);
     true

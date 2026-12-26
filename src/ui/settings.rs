@@ -112,7 +112,10 @@ fn content(win: &Window) -> gtk::Box {
                     let front = w.widget().clone();
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = fprint::ask(None, || lock::locks() == at && front.is_active()).await == fprint::Answer::Match && lock::enable_biometric(&fprint::fingers().await.unwrap_or_default());
+                        let matched = fprint::ask(None, || lock::locks() == at && front.is_active()).await == fprint::Answer::Match;
+                        // (No answer about the fingers: nothing to compare with at the next lock.)
+                        let fingers = if matched { fprint::fingers().await.filter(|f| !f.is_empty()) } else { None };
+                        let ok = lock::locks() == at && fingers.is_some_and(|f| lock::enable_biometric(&f));
                         if !ok && lock::locks() == at {
                             w.toast(t("Couldn't set up fingerprint unlock"));
                         }

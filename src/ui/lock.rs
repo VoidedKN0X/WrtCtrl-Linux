@@ -654,10 +654,17 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                     rt::spawn_local(async move {
                         let e = pin.clone();
                         let at = lock::locks();
-                        let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::unlock_with_pin(&e)).await.unwrap_or(lock::PinResult::Wrong) }).await;
+                        let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::confirm_with_pin(&e, at)).await.unwrap_or(lock::PinResult::Wrong) }).await;
                         busy.set(false);
                         // Left while the PIN was checked: nothing is turned on or off any more.
                         let Some(page) = page.upgrade().filter(in_front) else { return };
+                        if r == lock::PinResult::Locked {
+                            // Locked meanwhile: asked again after the unlock.
+                            p.pin.borrow_mut().clear();
+                            p.show_dots(0);
+                            p.show_confirm(false);
+                            return p.set_message(&message(), false);
+                        }
                         if r != lock::PinResult::Ok {
                             let left = lock::lockout_remaining();
                             wrong(&if left > 0 { lockout_text(left) } else { refused(r).into() });
@@ -667,13 +674,14 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                         p.show_dots(0);
                         p.show_confirm(false);
                         if req == Request::Disable {
-                            let _stay = Stay::new(&page);
+                            let stay = Stay::new(&page);
+                            let at = lock::locks();
                             // Secrets go back to keyring-only encryption, then every lock key is forgotten.
                             busy.set(true);
-                            let off = rt::run(async {
-                                tokio::task::spawn_blocking(|| {
+                            let off = rt::run(async move {
+                                tokio::task::spawn_blocking(move || {
                                     routers::unseal_all()?;
-                                    let off = lock::disable();
+                                    let off = lock::disable_since(at);
                                     if !off {
                                         // Still on: sealed with the PIN again, as before.
                                         let _ = routers::reseal_all();
@@ -685,6 +693,14 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                             })
                             .await;
                             busy.set(false);
+                            drop(stay);
+                            // WrtCtrl locked meanwhile: it stays locked, or the lock is gone and so is its page.
+                            if SHOWN.with(|s| s.get()) {
+                                if !matches!(off, Ok(true)) {
+                                    return;
+                                }
+                                unlocked(&win);
+                            }
                             match off {
                                 Ok(false) => wrong(t("This phone's keyring didn't answer, so the lock is still on. Try again.")),
                                 Ok(true) => {
@@ -835,7 +851,7 @@ async fn confirm_prompt(win: &Window) -> bool {
     }
     let checking = Rc::new(Cell::new(false));
     let submit: Rc<dyn Fn()> = {
-        let (p, checking, finish) = (p.clone(), checking.clone(), finish.clone());
+        let (p, checking, finish, normal) = (p.clone(), checking.clone(), finish.clone(), normal.clone());
         Rc::new(move || {
             let entered = p.pin.borrow().clone();
             if checking.get() || entered.len() < lock::PIN_MIN || lock::lockout_remaining() > 0 {
@@ -843,15 +859,19 @@ async fn confirm_prompt(win: &Window) -> bool {
             }
             checking.set(true);
             p.keys.set_sensitive(false);
-            let (p, checking, finish) = (p.clone(), checking.clone(), finish.clone());
+            let (p, checking, finish, normal) = (p.clone(), checking.clone(), finish.clone(), normal.clone());
             rt::spawn_local(async move {
-                let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::unlock_with_pin(&entered)).await.unwrap_or(lock::PinResult::Wrong) }).await;
+                let at = lock::locks();
+                let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::confirm_with_pin(&entered, at)).await.unwrap_or(lock::PinResult::Wrong) }).await;
                 checking.set(false);
                 p.keys.set_sensitive(true);
                 p.pin.borrow_mut().clear();
                 p.show_dots(lock::pin_length());
                 if r == lock::PinResult::Ok {
                     finish(true);
+                } else if r == lock::PinResult::Locked {
+                    // Asked again after the unlock.
+                    p.set_message(&normal(), false);
                 } else {
                     let left = lock::lockout_remaining();
                     p.set_message(&if left > 0 { lockout_text(left) } else { refused(r).into() }, true);
