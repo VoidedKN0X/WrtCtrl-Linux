@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.22" date="2026-12-26">
+      <description>
+        <p>"Confirm changes" with the app lock on: "Saving changes…" lay over the keypad, so a PIN couldn't confirm the change. The keypad is free now, and the PIN or a fingerprint confirms it.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.22</url>
+    </release>
     <release version="1.0.21" date="2026-12-25">
       <description>
         <p>What the background check already told is remembered while this phone's keyring doesn't answer, so the same notification doesn't come at every check, and it is never written as an ordinary file; something told only during that time can come once more after WrtCtrl was closed. Notes about devices saved during that time are an ordinary file until the keyring answers; they are now encrypted as soon as it does, instead of at the next start. The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Fingerprint not tried.</p>

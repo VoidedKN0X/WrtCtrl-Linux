@@ -4,6 +4,27 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-26)
+
+"Confirm changes" with the app lock on: "Saving changes…" lay over the keypad, so a PIN couldn't confirm the change. The keypad is free now, and the PIN or a fingerprint confirms it.
+
+A change confirmed just before the app locked was still sent to the router. When the lock comes on while the PIN is being checked, nothing is sent any more, and WrtCtrl asks again after the unlock.
+
+Fingerprint:
+
+- Turning on "Unlock with fingerprint" asks for your PIN first now, so that nobody else can add a finger as a way in.
+- The fingerprint reader is given back when you leave WrtCtrl, and the question comes back by itself when you return. A reader that another app is using is tried once more, without a red message.
+
+Notes that can't be opened are set aside under a new name each time you choose "Start empty". A second time no longer replaces the copy from the first. If setting them aside doesn't work, nothing changes and WrtCtrl says so.
+
+A setting that can't be saved is said, once, and not over the lock.
+
+The page that asks for your PIN in Settings has a back button now. Leaving it while the PIN is being checked turns nothing on or off afterwards.
+
+In large text, the message with "Undo" shows its whole text and the whole button, and a long button like "Block from the internet" takes a second line in Dutch and French instead of being cut off.
+
+Tried on a Fairphone 6 with a made-up router and a stand-in fingerprint reader. The lock coming on in the middle of a PIN check was tried on a PC with the phone's system. Not tried: a real finger, and what the phone's own lock screen does with the reader.
+
 ## v1.0.21 (2026-12-25)
 
 What the background check already told is remembered while this phone's keyring doesn't answer, so the same notification doesn't come at every check, and it is never written as an ordinary file; something told only during that time can come once more after WrtCtrl was closed. Notes about devices saved during that time are an ordinary file until the keyring answers; they are now encrypted as soon as it does, instead of at the next start. The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Fingerprint not tried.
