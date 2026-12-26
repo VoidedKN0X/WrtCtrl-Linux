@@ -651,9 +651,10 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                     busy.set(true);
                     let (p, step, busy, win, done, wrong, message) = (p.clone(), step.clone(), busy.clone(), win.clone(), done.clone(), wrong.clone(), message.clone());
                     let page = page.clone();
+                    // (Before the future starts: a lock in between must count.)
+                    let at = lock::locks();
                     rt::spawn_local(async move {
                         let e = pin.clone();
-                        let at = lock::locks();
                         let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::confirm_with_pin(&e, at)).await.unwrap_or(lock::PinResult::Wrong) }).await;
                         busy.set(false);
                         // Left while the PIN was checked: nothing is turned on or off any more.
@@ -859,8 +860,8 @@ async fn confirm_prompt(win: &Window) -> bool {
             checking.set(true);
             p.keys.set_sensitive(false);
             let (p, checking, finish, normal) = (p.clone(), checking.clone(), finish.clone(), normal.clone());
+            let at = lock::locks();
             rt::spawn_local(async move {
-                let at = lock::locks();
                 let r = rt::run(async move { tokio::task::spawn_blocking(move || lock::confirm_with_pin(&entered, at)).await.unwrap_or(lock::PinResult::Wrong) }).await;
                 checking.set(false);
                 p.keys.set_sensitive(true);
