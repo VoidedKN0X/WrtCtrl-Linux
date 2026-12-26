@@ -100,7 +100,7 @@ pub fn short_time(epoch_s: i64) -> String {
     let today = glib::DateTime::now_local().ok();
     let same_day = today.as_ref().is_some_and(|n| n.year() == d.year() && n.day_of_year() == d.day_of_year());
     let f = if same_day { "%H:%M" } else { "%e %b, %H:%M" };
-    d.format(f).map(|s| s.trim().to_string()).unwrap_or_default()
+    crate::i18n::format_date(&d, f).trim().to_string()
 }
 
 /// "14:02:33".
