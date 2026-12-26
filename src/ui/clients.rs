@@ -292,12 +292,15 @@ fn notes_unreadable_card(win: &Window, router_id: &str, changed: Rc<dyn Fn()>) -
     {
         let (id, changed, win) = (router_id.to_string(), changed.clone(), win.clone());
         empty.connect_clicked(move |_| {
-            let (id, changed) = (id.clone(), changed.clone());
+            let (id, changed, w) = (id.clone(), changed.clone(), win.clone());
             widgets::confirm(&win, t("Start with empty nicknames and notes?"), Some(t("The saved nicknames and notes for this router that can’t be opened are set aside on this phone, not deleted, but WrtCtrl can’t show them again. You can then save new ones.")), t("Start empty"), true, move || {
-                let (id, changed) = (id.clone(), changed.clone());
+                let (id, changed, win) = (id.clone(), changed.clone(), w.clone());
                 rt::spawn_local(async move {
-                    rt::run(async move { tokio::task::spawn_blocking(move || notes::start_empty(&id)).await.ok() }).await;
+                    let ok = rt::run(async move { tokio::task::spawn_blocking(move || notes::start_empty(&id)).await.unwrap_or(false) }).await;
                     changed();
+                    if !ok {
+                        win.toast(t("They couldn’t be set aside, so nothing changed. Is this phone’s storage full?"));
+                    }
                 });
             });
         });

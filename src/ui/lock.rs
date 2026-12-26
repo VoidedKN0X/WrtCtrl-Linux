@@ -95,6 +95,7 @@ fn unlocked(win: &Window) {
         win.toast(t("Unlocked, but this couldn't be saved. Is this phone's storage full?"));
     }
     crate::ui::window::tell_unreadable(win.widget());
+    crate::saved::later();
 }
 
 // ---------------------------------------------------------------- the PIN pad
