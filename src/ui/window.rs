@@ -139,7 +139,9 @@ impl Window {
     pub fn toast_undo(&self, text: &str, on_undo: impl Fn() + 'static) {
         let toast = adw::Toast::new("");
         // Wraps like the plain one: a device's name can be long. The button stays beside it.
-        let chars = (24.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        // In large text the button grows too, so the text gives up room twice ("Rückgängig" fits up to 1.5).
+        let large = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64 / 98304.0;
+        let chars = (24.0 / (large * large)).max(9.0) as i32;
         toast.set_custom_title(Some(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).xalign(0.0).build()));
         toast.set_timeout(8);
         toast.set_button_label(Some(crate::i18n::t("Undo")));
