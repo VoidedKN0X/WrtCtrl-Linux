@@ -150,6 +150,7 @@ textview.log-view, textview.log-view text { background: transparent; font-size: 
 
 /* Overview: the router (CtrlType.Display), the ring hero (PulseRingHero), the cards. */
 .ov-display { font-size: 36pt; font-weight: 700; letter-spacing: -1.9px; }
+.ov-display.small { font-size: 24pt; }
 .ov-readout { font-size: 21pt; font-weight: 600; letter-spacing: -0.8px; }
 .ov-guests-button { margin: 14px 20px 0 20px; padding: 12px 16px; border-radius: 28px; background: var(--card-bg-color); }
 .ring-hero { padding: 10px 0; }

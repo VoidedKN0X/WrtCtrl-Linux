@@ -315,7 +315,7 @@ fn fill_header(head: &gtk::Box) {
     }
     b.append(&label);
     let name = access.board.as_ref().map(|b| b.hostname.clone()).filter(|h| !h.is_empty()).or_else(|| router.as_ref().map(|r| r.display_name())).unwrap_or_default();
-    b.append(&gtk::Label::builder().label(&name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ov-display"]).build());
+    b.append(&gtk::Label::builder().label(&name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(if widgets::large_text() { vec!["ov-display", "small"] } else { vec!["ov-display"] }).build());
     let version = access.board.as_ref().map(|b| b.version.clone()).filter(|v| !v.is_empty()).or_else(|| router.as_ref().map(|r| r.open_wrt_version.clone())).unwrap_or_default();
     let mut parts: Vec<String> = vec![];
     if !version.is_empty() {
@@ -449,7 +449,7 @@ fn throughput() -> (gtk::Box, SetRates) {
         attrs.insert(gtk::pango::AttrSize::new_size_absolute((size * gtk::pango::SCALE as f64) as i32));
         big.set_attributes(Some(&attrs));
         set_text(&big, &value);
-        set_text(&unit_label, &format!(" {unit}"));
+        set_text(&unit_label, &if beside { format!(" {unit}") } else { unit.clone() });
         unit_label.set_visible(!unit.is_empty());
         let up = last.map(|l| fmt::rate(l.up)).unwrap_or_else(|| "—".into());
         set_text(&up_label, &format!("{} {}", t("rate|Up"), up));
