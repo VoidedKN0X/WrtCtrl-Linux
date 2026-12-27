@@ -124,7 +124,9 @@ fn content(win: &Window) -> gtk::Box {
     foot.set_margin_end(20);
     foot.set_margin_top(12);
     let w = win.clone();
-    foot.append(&widgets::cta(t("Support WrtCtrl"), Some("starred-symbolic"), move |_| widgets::open_url(&w, SPONSOR_URL)));
+    let support = widgets::cta(t("Support WrtCtrl"), Some("starred-symbolic"), move |_| widgets::open_url(&w, SPONSOR_URL));
+    crate::ui::fit::button(&support);
+    foot.append(&support);
     let center = |s: &str, css: &[&str]| {
         let l = widgets::text(s, css);
         l.set_xalign(0.5);
