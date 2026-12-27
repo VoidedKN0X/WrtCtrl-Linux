@@ -4,6 +4,18 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-27)
+
+OpenWrt gives a rule, port forward, static lease, host name, Wi-Fi network or WireGuard peer without a name of its own a name by its place in the list. When somebody deleted an entry above it while the page was open, that name belonged to the next one: a switch, an edit or a delete in WrtCtrl could then change the wrong entry, going by the code. WrtCtrl now reads the router again just before every change, and writes only when the entry is still the one on the screen. Otherwise nothing is changed and it says why.
+
+- Only the options you change are sent. Before, saving a port forward or a static lease wrote the whole entry again: other zones, a second device of the same lease, or an option that somebody else changed meanwhile could be lost, going by the code.
+- Allowing the internet again for one device of a rule that blocks several keeps the others blocked, and "Undo" puts the rule back as it was, with its hours.
+- When the leases or rules can't be read, that is no longer taken for "there are none".
+- Notifications stays where it is after you save your ntfy server. In 1.0.23 the page jumped to the top. Other pages that are built again while you use them got the same repair.
+- A long message fits its bubble with very large text.
+
+Tried with a stand-in router, never with a real one: on a PC with the phone's system and on a Fairphone 6, also the update from 1.0.23 with an app PIN and a stand-in fingerprint reader. Not tried with a real finger.
+
 ## v1.0.23 (2026-12-27)
 
 - When the router refuses your sign-in, WrtCtrl tells you once and stops sending it, also in the background. It tries again after "Retry", a new sign-in or when you open the app again. A page of a Wi-Fi network or a proxy in between doesn't count as a refusal: then it just goes on trying.
