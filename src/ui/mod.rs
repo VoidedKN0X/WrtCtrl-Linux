@@ -2,6 +2,7 @@
 #[cfg(feature = "testhooks")]
 pub mod frametest;
 pub mod blurbar;
+pub mod fit;
 pub mod apply;
 pub mod clients;
 pub mod history;
