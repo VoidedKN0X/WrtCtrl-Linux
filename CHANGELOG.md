@@ -4,6 +4,21 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-27)
+
+- When the router refuses your sign-in, WrtCtrl tells you once and stops sending it, also in the background. It tries again after "Retry", a new sign-in or when you open the app again. A page of a Wi-Fi network or a proxy in between doesn't count as a refusal: then it just goes on trying.
+- A setting that can't be saved, for example because the storage is full, is said instead of being lost without a word.
+- Pages and buttons no longer run off the screen with very large text in German and French, and longer descriptions aren't cut off after a few lines.
+- Short dates are in the language of the phone.
+- The dots of a long PIN stay on the screen.
+- A screen reader reads the delete key of the PIN pad and the account button by their names.
+- The corners of a long message no longer cut into its words.
+- Files you save are written whole: when that fails, the file from before stays. (Found by reading the code.)
+
+Security: stricter checks when you change the PIN, turn on the fingerprint or turn off the app lock. The PIN page opened from Settings has a back button. Leaving Settings while it waits for your finger ends that question.
+
+Tried on a Fairphone 6 with a stand-in router and a stand-in fingerprint reader, with the update from 1.0.22; the PIN, the sign-in and the settings stay. The refused sign-in, French, and the names for a screen reader on a PC with the phone's system. Not tried with a real router or a real finger.
+
 ## v1.0.22 (2026-12-26)
 
 "Confirm changes" with the app lock on: "Saving changes…" lay over the keypad, so a PIN couldn't confirm the change. The keypad is free now, and the PIN or a fingerprint confirms it.

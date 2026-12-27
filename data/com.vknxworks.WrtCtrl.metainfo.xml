@@ -87,6 +87,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.23" date="2026-12-27">
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.23</url>
+    </release>
     <release version="1.0.22" date="2026-12-26">
       <description>
         <p>"Confirm changes" with the app lock on: "Saving changes…" lay over the keypad, so a PIN couldn't confirm the change. The keypad is free now, and the PIN or a fingerprint confirms it.</p>
