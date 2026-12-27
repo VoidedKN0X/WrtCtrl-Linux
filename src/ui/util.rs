@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Errors in plain words, the same everywhere (Errors.kt).
 
-use crate::api::RouterError;
+use crate::api::{fresh::Why, RouterError};
 use crate::data::routers::Locked;
 use crate::data::session;
 use crate::i18n::{f, t};
@@ -17,6 +17,13 @@ pub fn error_message(e: &RouterError, host: &str) -> String {
         RouterError::NotOpenWrt(_) => f("{a0} answered, but not like OpenWrt's ubus API. Check the address and port: use the one you open LuCI on, not AdGuard Home's.", &[("a0", &host)]),
         RouterError::Ubus(code, _) => f("The router returned an error ({a0}).", &[("a0", code)]),
         RouterError::ReadOnly => t("This router is in read-only mode, so nothing was changed. Turn read-only mode off to make changes.").into(),
+        RouterError::NotAsExpected(w) => match w {
+            Why::Gone => t("This entry isn't on the router any more, or it was changed there. Nothing was changed now."),
+            Why::Unreadable => t("The router didn't give these settings in a form WrtCtrl can read. Nothing was changed."),
+            Why::HasLease => t("This device already has a static lease. Nothing was changed."),
+            Why::IsBlocked => t("This device is already blocked. Nothing was changed."),
+        }
+        .into(),
         RouterError::Cancelled => t("Cancelled: the change wasn't confirmed with your fingerprint or app PIN.").into(),
         RouterError::CleartextBlocked(h) => f("Blocked an unencrypted (HTTP) connection to {a0}. WrtCtrl only uses HTTP for a router address you chose it for.", &[("a0", h)]),
         RouterError::Locked => t("WrtCtrl is locked. Unlock it and try again.").into(),

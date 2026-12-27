@@ -19,6 +19,14 @@ pub const BOTTOM_CLEARANCE: i32 = 88;
 
 // ---------------------------------------------------------------- pages
 
+/// Before a part of a page is built again: a tapped button in it lets go of the focus. GTK would give it to the first
+/// button of the page and the page would jump up.
+pub fn let_go(b: &impl IsA<gtk::Widget>) {
+    if let Some(root) = b.root().filter(|r| r.focus().is_some_and(|w| w.is_ancestor(b))) {
+        root.set_focus(None::<&gtk::Widget>);
+    }
+}
+
 /// How much larger than usual the text is (the phone's text size setting); at least 1.
 pub fn text_scale() -> f64 {
     gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64 / 98304.0

@@ -20,6 +20,7 @@ pub fn open(win: &Window) {
     let fill: Rc<dyn Fn()> = {
         let (holder, win) = (holder.clone(), win.clone());
         Rc::new(move || {
+            super::widgets::let_go(&holder);
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
             }
@@ -295,6 +296,7 @@ pub fn open_routers(win: &Window) {
     let fill: Rc<dyn Fn()> = {
         let (holder, win) = (holder.clone(), win.clone());
         Rc::new(move || {
+            super::widgets::let_go(&holder);
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
             }

@@ -145,7 +145,7 @@ impl Ubus {
         neigh.iter().for_each(|n| push(&n.mac));
         wifi.iter().for_each(|(_, st)| st.iter().for_each(|s| push(&s.mac)));
         for h in &hosts {
-            for m in h.list("mac") {
+            for m in h.words("mac") {
                 push(&norm_mac(&m));
             }
         }
@@ -156,8 +156,8 @@ impl Ubus {
                 let my_leases: Vec<_> = leases.iter().filter(|l| &l.mac == mac).collect();
                 let hint = hints.iter().find(|h| &h.mac == mac);
                 let my_neigh: Vec<_> = neigh.iter().filter(|n| &n.mac == mac).collect();
-                let host = hosts.iter().find(|h| h.list("mac").iter().any(|m| &norm_mac(m) == mac)).cloned();
-                let rule = rules.iter().find(|r| BlockRules::is_ours(r) && r.list("src_mac").iter().any(|m| &norm_mac(m) == mac)).cloned();
+                let host = hosts.iter().find(|h| h.words("mac").iter().any(|m| &norm_mac(m) == mac)).cloned();
+                let rule = rules.iter().find(|r| BlockRules::is_ours(r) && r.words("src_mac").iter().any(|m| &norm_mac(m) == mac)).cloned();
                 let mut v4: Vec<String> = vec![];
                 let add = |list: &mut Vec<String>, ip: &str| {
                     if !ip.is_empty() && !list.iter().any(|x| x == ip) {
@@ -214,15 +214,6 @@ impl Ubus {
             }
         }
         Ok(())
-    }
-
-    /// Makes the lease of `mac` static with `ip` and `name`, or updates the existing one.
-    pub async fn stage_static_lease(&self, mac: &str, ip: &str, name: &str, existing: Option<&UciSection>) -> R<()> {
-        let values: UciValues = vec![("name".into(), name.into()), ("mac".into(), mac.into()), ("ip".into(), ip.into()), ("dns".into(), "1".into())];
-        match existing {
-            Some(s) => self.uci_set("dhcp", &s.name, &values).await,
-            None => self.uci_add("dhcp", "host", &values).await.map(|_| ()),
-        }
     }
 
     pub async fn nlbw_periods(&self) -> R<Vec<Date>> {
@@ -334,7 +325,7 @@ impl BlockRules {
         let days = Self::parse_weekdays(&s.opt("weekdays"));
         Some(BlockRule {
             section: s.name.clone(),
-            macs: s.list("src_mac").iter().map(|m| norm_mac(m)).filter(|m| !m.is_empty()).collect(),
+            macs: s.words("src_mac").iter().map(|m| norm_mac(m)).filter(|m| !m.is_empty()).collect(),
             label: s.opt("name").trim_start_matches(BLOCK_RULE_PREFIX).to_string(),
             target: if s.opt("target").eq_ignore_ascii_case("DROP") { BlockTarget::Drop } else { BlockTarget::Reject },
             enabled: s.flag("enabled", true),
@@ -464,9 +455,22 @@ impl BlockRules {
         Some(ops)
     }
 
-    /// Removing a block. Refuses any rule that isn't WrtCtrl's.
-    pub fn unblock_ops(rule: &UciSection) -> Option<Vec<UciOp>> {
-        Self::is_ours(rule).then(|| vec![UciOp::Delete { config: "firewall".into(), section: rule.name.clone(), options: vec![] }])
+    /// Removing a block. Refuses any rule that isn't WrtCtrl's. With a `mac`, the other devices of a rule that
+    /// blocks several stay blocked.
+    pub fn unblock_ops(rule: &UciSection, mac: Option<&str>) -> Option<Vec<UciOp>> {
+        if !Self::is_ours(rule) {
+            return None;
+        }
+        let left: Vec<String> = rule.words("src_mac").into_iter().filter(|m| mac.is_some_and(|x| norm_mac(m) != norm_mac(x))).collect();
+        let (config, section) = ("firewall".into(), rule.name.clone());
+        Some(vec![if left.is_empty() { UciOp::Delete { config, section, options: vec![] } } else { UciOp::Set { config, section, values: vec![("src_mac".into(), left.into())] } }])
+    }
+
+    /// Puts a block that was just removed back as it was.
+    pub fn again_ops(rule: &UciSection) -> Option<Vec<UciOp>> {
+        let o = rule.options.as_object().filter(|_| Self::is_ours(rule))?;
+        let values = o.iter().map(|(k, v)| (k.clone(), if v.is_array() { rule.list(k).into() } else { rule.opt(k).into() })).collect();
+        Some(vec![UciOp::Add { config: "firewall".into(), kind: "rule".into(), values }])
     }
 }
 
@@ -701,7 +705,7 @@ mod tests {
     fn rule(name: &str, opts: Value) -> UciSection {
         let mut o = opts;
         o["name"] = json!(name);
-        UciSection { name: "cfg01".into(), kind: "rule".into(), index: 0, options: o }
+        UciSection { name: "cfg01".into(), kind: "rule".into(), options: o, ..Default::default() }
     }
 
     #[test]
@@ -713,11 +717,19 @@ mod tests {
         assert!(values.contains(&("weekdays".into(), "Mon Tue".into())));
         assert!(values.contains(&("src_mac".into(), "AA:BB:CC:DD:EE:FF".into())));
         let other = rule("Allow-Ping", json!({}));
-        assert!(BlockRules::unblock_ops(&other).is_none());
+        assert!(BlockRules::unblock_ops(&other, None).is_none() && BlockRules::again_ops(&other).is_none());
         assert!(BlockRules::update_ops(&other, BlockTarget::Reject, None).is_none());
         let ours = rule("WrtCtrl block tv", json!({ "src_mac": "aa:bb:cc:dd:ee:ff", "start_time": "22:00", "stop_time": "07:00", "weekdays": "Sat Sun" }));
         let r = BlockRules::parse(&ours).unwrap();
         assert_eq!(r.label, "tv");
+        // Back as it was; and of several devices only the one it's about.
+        let UciOp::Add { values, .. } = &BlockRules::again_ops(&ours).unwrap()[0] else { panic!() };
+        assert_eq!(values.len(), 5);
+        assert!(values.contains(&("weekdays".into(), "Sat Sun".into())));
+        assert!(matches!(&BlockRules::unblock_ops(&ours, Some("AA:BB:CC:DD:EE:FF")).unwrap()[0], UciOp::Delete { options, .. } if options.is_empty()));
+        let two = rule("WrtCtrl block two", json!({ "src_mac": ["AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:01"] }));
+        assert_eq!(BlockRules::unblock_ops(&two, Some("aa:bb:cc:dd:ee:ff")).unwrap(), vec![UciOp::Set { config: "firewall".into(), section: "cfg01".into(), values: vec![("src_mac".into(), vec!["AA:BB:CC:DD:EE:01".to_string()].into())] }]);
+        assert!(matches!(&BlockRules::unblock_ops(&two, None).unwrap()[0], UciOp::Delete { .. }));
         assert_eq!(r.schedule.as_ref().unwrap().days, [5, 6].into());
         let up = BlockRules::update_ops(&ours, BlockTarget::Reject, None).unwrap();
         assert_eq!(up.len(), 2);

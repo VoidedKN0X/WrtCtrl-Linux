@@ -8,8 +8,9 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use crate::api::calls::{norm_mac, vals, DeviceStats, DhcpLease, NetInterface, UciSection, UciValue, WifiIface, WifiRadio};
+use crate::api::calls::{norm_mac, vals, DeviceStats, DhcpLease, NetInterface, UciSection, UciValue, UciValues, WifiIface, WifiRadio};
 use crate::api::extras::{dhcp_option_code, is_dhcp_option, is_hostname, is_ipv4, is_port_spec, RouterFeatures};
+use crate::api::fresh::{self, leases, Forward};
 use crate::data::{oui, session};
 use crate::fmt;
 use crate::i18n::{f, t};
@@ -168,16 +169,11 @@ pub fn test_guest() {
 
 /// Switches every guest Wi-Fi network on or off, applied with rollback.
 pub fn switch_guest(guests: &[WifiIface], on: bool) {
-    let sections: Vec<String> = guests.iter().map(|g| g.section.clone()).collect();
+    let guests = guests.to_vec();
     let what = if on { t("Turn guest Wi-Fi on") } else { t("Turn guest Wi-Fi off") };
     apply::run(
         what.into(),
-        move |c| async move {
-            for s in sections {
-                c.uci_set("wireless", &s, &vals(&[("disabled", if on { "0" } else { "1" }.into())])).await?;
-            }
-            Ok(())
-        },
+        move |c| async move { c.wifi_enable(&guests, on).await },
         |_| {
             refresh_tab();
             refresh_open();
@@ -285,11 +281,11 @@ pub fn open_wifi(win: &Window) {
                     if i.is_guest() {
                         sub.push(t("Guest Wi-Fi").into());
                     }
-                    let (section, ssid) = (i.section.clone(), i.ssid.clone());
+                    let iface = i.clone();
                     g.add(&change_switch(&title, &sub.join(" · "), !i.disabled, can_edit, move |on| {
-                        let (section, ssid) = (section.clone(), ssid.clone());
-                        let what = if on { f("Turn {a0} on", &[("a0", &ssid)]) } else { f("Turn {a0} off", &[("a0", &ssid)]) };
-                        change(what, move |c| async move { c.uci_set("wireless", &section, &vals(&[("disabled", if on { "0" } else { "1" }.into())])).await });
+                        let iface = iface.clone();
+                        let what = if on { f("Turn {a0} on", &[("a0", &iface.ssid)]) } else { f("Turn {a0} off", &[("a0", &iface.ssid)]) };
+                        change(what, move |c| async move { c.wifi_enable(&[iface], on).await });
                     }));
                     // A code a visitor's phone scans to join: for a network that is on, in access-point
                     // mode, and that a code can describe (wifiqr.rs).
@@ -344,12 +340,16 @@ fn wifi_edit(win: &Window, iface: &WifiIface, current_key: &str) {
         ssid_ok && key_ok && (s != orig_ssid || k != orig_key)
     };
     let d = widgets::form(win, t("Change network name or password"), None, &[&ssid], Some(extra.upcast_ref()), t("Apply"), true, valid.clone(), {
-        let (s3, k3, section, ck) = (ssid.clone(), key.clone(), iface.section.clone(), current_key.to_string());
+        let (s3, k3, iface, ck) = (ssid.clone(), key.clone(), iface.clone(), current_key.to_string());
         move || {
-            let (s, k, section) = (s3.text().to_string(), k3.text().to_string(), section.clone());
+            let (s, k, iface) = (s3.text().to_string(), k3.text().to_string(), iface.clone());
             let new_key = if open || k == ck { None } else { Some(k) };
             change(f("Change Wi-Fi network {a0}", &[("a0", &s)]), move |c| async move {
-                let mut v = vals(&[("ssid", s.as_str().into())]);
+                let section = c.wifi_now(&iface).await?;
+                let mut v: UciValues = vec![];
+                if s != iface.ssid {
+                    v.push(("ssid".into(), s.into()));
+                }
                 if let Some(k) = new_key {
                     v.push(("key".into(), UciValue::S(k)));
                 }
@@ -392,25 +392,25 @@ fn show_dhcp(win: &Window, b: &gtk::Box, d: DhcpData) {
         g.add(&widgets::row(t("No static leases"), None, None));
     }
     for h in &d.hosts {
-        let mac = h.list("mac").join(", ");
+        let mac = h.words("mac").join(", ");
         let name = h.opt("name");
         let title = if name.is_empty() { mac.clone() } else { name.clone() };
         let ip = h.opt("ip");
         let sub = format!("{} · {mac}", if ip.is_empty() { "—" } else { &ip });
         let r = if can_edit {
             let (w, hs) = (win.clone(), h.clone());
-            widgets::button_row(&title, Some(&sub), Some("view-pin-symbolic"), move || host_dialog(&w, Some(hs.clone()), &hs.list("mac").first().cloned().unwrap_or_default(), &hs.opt("ip"), &hs.opt("name")))
+            widgets::button_row(&title, Some(&sub), Some("view-pin-symbolic"), move || host_dialog(&w, Some(hs.clone()), &hs.words("mac").first().cloned().unwrap_or_default(), &hs.opt("ip"), &hs.opt("name")))
         } else {
             widgets::row(&title, Some(&sub), Some("view-pin-symbolic"))
         };
         if can_edit {
             let (w, hs) = (win.clone(), h.clone());
             let del = widgets::icon_button("user-trash-symbolic", t("Remove"), move |_| {
-                let label = if hs.opt("name").is_empty() { hs.list("mac").join(", ") } else { hs.opt("name") };
+                let label = if hs.opt("name").is_empty() { hs.words("mac").join(", ") } else { hs.opt("name") };
                 let (hs, lbl2) = (hs.clone(), if hs.opt("name").is_empty() { hs.name.clone() } else { hs.opt("name") });
                 widgets::confirm(&w, t("Remove static lease"), Some(&f("{a0} gets an address from the pool again at its next DHCP renewal.", &[("a0", &label)])), t("Remove"), true, move || {
-                    let s = hs.name.clone();
-                    change(f("Remove the static lease of {a0}", &[("a0", &lbl2)]), move |c| async move { c.uci_delete("dhcp", &s, &[]).await });
+                    let hs = hs.clone();
+                    change(f("Remove the static lease of {a0}", &[("a0", &lbl2)]), move |c| async move { c.stage_remove_lease(&hs, None).await });
                 });
             });
             del.add_css_class("error-text");
@@ -428,7 +428,7 @@ fn show_dhcp(win: &Window, b: &gtk::Box, d: DhcpData) {
     let mut leases = d.leases.clone();
     leases.sort_by_key(|l| l.hostname.to_lowercase());
     for l in &leases {
-        let is_static = d.hosts.iter().any(|h| h.list("mac").iter().any(|m| norm_mac(m) == l.mac));
+        let is_static = d.hosts.iter().any(|h| leases::has(h, &l.mac));
         let title = if !l.hostname.is_empty() { l.hostname.clone() } else { oui::vendor(&l.mac).unwrap_or_else(|| l.mac.clone()) };
         let lease = if is_static {
             t("Static lease").to_string()
@@ -476,9 +476,9 @@ fn show_dhcp(win: &Window, b: &gtk::Box, d: DhcpData) {
                     let (ps, o2, pool2) = (ps.clone(), o2.clone(), pool2.clone());
                     widgets::confirm(&w, t("Remove DHCP option"), Some(&f("Remove {a0} from {a1}? Devices get the router’s default again when they renew their lease.", &[("a0", &o2), ("a1", &pool2)])), t("Remove"), true, move || {
                         let (ps, o2) = (ps.clone(), o2.clone());
-                        let left: Vec<String> = ps.list("dhcp_option").into_iter().filter(|x| *x != o2).collect();
                         change(f("Remove DHCP option {a0} from {a1}", &[("a0", &o2), ("a1", &pool2)]), move |c| async move {
-                            if left.is_empty() { c.uci_delete("dhcp", &ps.name, &["dhcp_option".into()]).await } else { c.uci_set("dhcp", &ps.name, &vec![("dhcp_option".into(), UciValue::L(left))]).await }
+                            let pool = c.uci_now("dhcp", &ps).await?;
+                            c.stage(&fresh::option_removed(&pool, &o2)?).await
                         });
                     });
                 });
@@ -521,17 +521,16 @@ fn option_dialog(win: &Window, pool: &UciSection, pool_name: &str) {
     let (e3, ps, pn) = (e.clone(), pool.clone(), pool_name.to_string());
     widgets::form(win, &f("DHCP option for {a0}", &[("a0", &pool_name)]), None, &[&e], Some(hint.upcast_ref()), t("Save"), false, valid, move || {
         let o = e3.text().trim().to_string();
-        let mut list = ps.list("dhcp_option");
-        if !list.contains(&o) {
-            list.push(o.clone());
-        }
-        let name = ps.name.clone();
-        change(f("Add DHCP option {a0} to {a1}", &[("a0", &o), ("a1", &pn)]), move |c| async move { c.uci_set("dhcp", &name, &vec![("dhcp_option".into(), UciValue::L(list))]).await });
+        let ps = ps.clone();
+        change(f("Add DHCP option {a0} to {a1}", &[("a0", &o), ("a1", &pn)]), move |c| async move {
+            let pool = c.uci_now("dhcp", &ps).await?;
+            c.stage(&fresh::option_added(&pool, &o)).await
+        });
     });
 }
 
 fn host_dialog(win: &Window, section: Option<UciSection>, mac: &str, ip: &str, name: &str) {
-    let clean: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect::<String>().trim_matches('-').to_string();
+    let clean = leases::form_name(name);
     let m = widgets::entry_row(t("MAC address"), mac);
     let i = widgets::entry_row(t("IP address"), ip);
     let n = widgets::entry_row(t("Hostname"), &clean);
@@ -546,11 +545,11 @@ fn host_dialog(win: &Window, section: Option<UciSection>, mac: &str, ip: &str, n
         mac_ok && ip_ok && name_ok
     };
     let title = if section.is_none() { t("Add static lease") } else { t("Static lease") };
-    let (m3, i3, n3) = (m.clone(), i.clone(), n.clone());
+    let (m3, i3, n3, old) = (m.clone(), i.clone(), n.clone(), mac.to_string());
     widgets::form(win, title, None, &[&m, &i, &n], None, t("Save"), false, valid, move || {
-        let (mac, ip, name, section) = (norm_mac(&m3.text()), i3.text().trim().to_string(), n3.text().trim().to_string(), section.clone());
+        let (mac, ip, name, section) = (norm_mac(&m3.text()), i3.text().trim().to_string(), n3.text().trim().to_string(), section.clone().map(|s| (s, old.clone())));
         let label = if name.is_empty() { mac.clone() } else { name.clone() };
-        change(f("Static lease for {a0}", &[("a0", &label)]), move |c| async move { c.stage_static_lease(&mac, &ip, &name, section.as_ref()).await });
+        change(f("Static lease for {a0}", &[("a0", &label)]), move |c| async move { c.stage_static_lease(&mac, &ip, &name, section.as_ref().map(|(s, old)| (s, old.as_str()))).await });
     });
 }
 
@@ -558,7 +557,7 @@ fn host_dialog(win: &Window, section: Option<UciSection>, mac: &str, ip: &str, n
 
 fn proto_label(p: &str) -> String {
     match p {
-        "tcp udp" | "tcpudp" => t("TCP + UDP").into(),
+        "tcp udp" => t("TCP + UDP").into(),
         "tcp" => "TCP".into(),
         "udp" => "UDP".into(),
         other => other.to_uppercase(),
@@ -578,22 +577,22 @@ pub fn open_forwards(win: &Window) {
             let target = format!("{}{}", if r.opt("dest_ip").is_empty() { t("the router").to_string() } else { r.opt("dest_ip") }, if dest_port.is_empty() { String::new() } else { format!(":{dest_port}") });
             let g = Group::new(Some(&name));
             let src = if r.opt("src_dport").is_empty() { "*".to_string() } else { r.opt("src_dport") };
-            let sub = format!("{} · {}", proto_label(&r.opt_or("proto", "tcp udp")), f("{a0} → {a1}", &[("a0", &r.opt_or("src", "wan")), ("a1", &r.opt_or("dest", "lan"))]));
-            let (section, n2) = (r.name.clone(), name.clone());
+            let sub = format!("{} · {}", proto_label(&Forward::of(r).proto), f("{a0} → {a1}", &[("a0", &r.opt_or("src", "wan")), ("a1", &r.opt_or("dest", "lan"))]));
+            let (rs, n2) = (r.clone(), name.clone());
             g.add(&change_switch(&f("Port {a0} → {a1}", &[("a0", &src), ("a1", &target)]), &sub, r.flag("enabled", true), can_edit, move |on| {
-                let (section, n2) = (section.clone(), n2.clone());
+                let rs = rs.clone();
                 let what = if on { f("Turn port forward {a0} on", &[("a0", &n2)]) } else { f("Turn port forward {a0} off", &[("a0", &n2)]) };
-                change(what, move |c| async move { c.uci_set("firewall", &section, &vals(&[("enabled", if on { "1" } else { "0" }.into())])).await });
+                change(what, move |c| async move { c.uci_enable("firewall", &rs, on).await });
             }));
             if can_edit {
                 let (w2, rs) = (w.clone(), r.clone());
                 g.add(&widgets::nav_row(t("Change port forward"), None, Some("document-edit-symbolic"), move || forward_dialog(&w2, Some(rs.clone()))));
-                let (w2, rs, n3) = (w.clone(), r.name.clone(), name.clone());
+                let (w2, rs, n3) = (w.clone(), r.clone(), name.clone());
                 let del = widgets::button_row(t("Delete port forward"), None, Some("user-trash-symbolic"), move || {
                     let (rs, n3) = (rs.clone(), n3.clone());
                     widgets::confirm(&w2, t("Delete port forward"), Some(&f("{a0} is removed. Applied with rollback.", &[("a0", &n3)])), t("Remove"), true, move || {
                         let rs = rs.clone();
-                        change(f("Delete port forward {a0}", &[("a0", &n3)]), move |c| async move { c.uci_delete("firewall", &rs, &[]).await });
+                        change(f("Delete port forward {a0}", &[("a0", &n3)]), move |c| async move { c.uci_remove("firewall", &rs).await });
                     });
                 });
                 del.add_css_class("critical-title");
@@ -616,8 +615,7 @@ fn forward_dialog(win: &Window, section: Option<UciSection>) {
     let ext = widgets::entry_row(t("External port"), &s.opt("src_dport"));
     let ip = widgets::entry_row(t("Device IP address"), &s.opt("dest_ip"));
     let port = widgets::entry_row(t("Device port"), &s.opt("dest_port"));
-    let p0 = s.opt_or("proto", "tcp udp");
-    let proto = Rc::new(std::cell::RefCell::new(if p0 == "tcpudp" { "tcp udp".to_string() } else { p0 }));
+    let proto = Rc::new(std::cell::RefCell::new(Forward::of(&s).proto));
     let extra = gtk::Box::new(gtk::Orientation::Vertical, 8);
     {
         let pr = proto.clone();
@@ -643,26 +641,14 @@ fn forward_dialog(win: &Window, section: Option<UciSection>) {
     let title = if section.is_none() { t("Add port forward") } else { t("Change port forward") };
     let (n3, e3, i3, p3) = (name.clone(), ext.clone(), ip.clone(), port.clone());
     widgets::form(win, title, None, &[&name, &ext, &ip, &port], Some(extra.upcast_ref()), t("Save"), false, valid, move || {
-        let (n, e, i, p) = (n3.text().trim().to_string(), e3.text().trim().to_string(), i3.text().trim().to_string(), p3.text().trim().to_string());
-        let mut values = vals(&[
-            ("name", n.as_str().into()),
-            ("src", "wan".into()),
-            ("src_dport", e.as_str().into()),
-            ("dest", "lan".into()),
-            ("dest_ip", i.as_str().into()),
-            ("dest_port", (if p.is_empty() { e.clone() } else { p }).into()),
-            ("proto", proto.borrow().clone().into()),
-            ("target", "DNAT".into()),
-        ]);
+        let text = |r: &adw::EntryRow| r.text().trim().to_string();
+        let out = Forward { name: text(&n3), proto: proto.borrow().clone(), external_port: text(&e3), internal_ip: text(&i3), internal_port: text(&p3) };
         let section = section.clone();
-        let what = if section.is_none() { f("Add port forward {a0}", &[("a0", &n)]) } else { f("Change port forward {a0}", &[("a0", &n)]) };
+        let what = if section.is_none() { f("Add port forward {a0}", &[("a0", &out.name)]) } else { f("Change port forward {a0}", &[("a0", &out.name)]) };
         change(what, move |c| async move {
             match section {
-                None => {
-                    values.push(("enabled".into(), "1".into()));
-                    c.uci_add("firewall", "redirect", &values).await.map(|_| ())
-                }
-                Some(s) => c.uci_set("firewall", &s.name, &values).await,
+                None => c.uci_add("firewall", "redirect", &out.values()).await.map(|_| ()),
+                Some(s) => c.uci_change("firewall", &s, out.changes(&s)).await,
             }
         });
     });

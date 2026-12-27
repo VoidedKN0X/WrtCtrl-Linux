@@ -15,6 +15,7 @@ pub mod changes;
 pub mod clients;
 pub mod dial;
 pub mod extras;
+pub mod fresh;
 pub mod history;
 pub mod json;
 pub mod rules;
@@ -65,6 +66,8 @@ pub enum RouterError {
     ReadOnly,
     /// "Confirm changes" was cancelled: nothing was sent.
     Cancelled,
+    /// What's on the router isn't what this change was made for, so nothing was changed.
+    NotAsExpected(fresh::Why),
     /// WrtCtrl is locked and the logins are sealed.
     Locked,
     /// The keyring can't open the saved login right now.
@@ -87,6 +90,7 @@ impl std::fmt::Display for RouterError {
             RouterError::NotOpenWrt(d) => write!(f, "not OpenWrt {}", d.clone().unwrap_or_default()),
             RouterError::ReadOnly => f.write_str("read-only"),
             RouterError::Cancelled => f.write_str("cancelled"),
+            RouterError::NotAsExpected(w) => write!(f, "not as expected: {w:?}"),
             RouterError::Locked => f.write_str("locked"),
             RouterError::Keyring => f.write_str("keyring"),
             RouterError::Ubus(c, d) => write!(f, "ubus {c} {}", d.clone().unwrap_or_default()),
@@ -420,15 +424,18 @@ impl Ubus {
         }
     }
 
+    /// Read-only mode, and the PIN of "Confirm changes": before anything of a change is sent.
+    pub async fn before_change(&self) -> Result<(), RouterError> {
+        if !self.0.router.id.is_empty() && routers::is_read_only(&self.0.router.id) {
+            return Err(RouterError::ReadOnly);
+        }
+        if crate::data::lock::confirm_change().await { Ok(()) } else { Err(RouterError::Cancelled) }
+    }
+
     /// Calls `obj`.`method` with `args` and returns its reply (an empty object when it sends none).
     pub async fn call(&self, obj: &str, method: &str, args: Value, write: bool) -> Result<Value, RouterError> {
         if write {
-            if !self.0.router.id.is_empty() && routers::is_read_only(&self.0.router.id) {
-                return Err(RouterError::ReadOnly);
-            }
-            if !crate::data::lock::confirm_change().await {
-                return Err(RouterError::Cancelled);
-            }
+            self.before_change().await?;
         }
         if self.acl().is_some_and(|a| !a.can_call(obj, method)) {
             return Err(RouterError::Forbidden(Some(format!("{obj}.{method}"))));

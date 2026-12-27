@@ -286,6 +286,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
 }
 
 fn clear(b: &gtk::Box) {
+    super::widgets::let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
     }

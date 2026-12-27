@@ -14,6 +14,7 @@ use gtk::{gio, glib};
 use crate::api::calls::{norm_mac, OptionalPackage, UciSection};
 use crate::api::clients::{bandwidth_source, counts_bytes, is_this_phone, phone_addresses, BandwidthSource, BlockRule, BlockRules, BlockSchedule, BlockTarget, ConnEntry, Link, NetClient, PeriodLength, PeriodUsage};
 use crate::api::extras::{is_hostname, is_ipv4};
+use crate::api::fresh::leases;
 use crate::api::RouterError;
 use crate::data::notes::{self, ClientNote};
 use crate::data::session;
@@ -157,6 +158,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
 }
 
 fn clear(b: &gtk::Box) {
+    super::widgets::let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
     }
@@ -561,10 +563,10 @@ fn actions(win: &Window, c: &NetClient, optional: &[OptionalPackage], this_phone
         let (w, cl) = (win.clone(), c.clone());
         let r = widgets::button_row(t("Remove static lease"), None, Some("view-pin-symbolic"), move || {
             let Some(lease) = cl.static_lease.clone() else { return };
-            let lbl = cl.label();
+            let (lbl, mac) = (cl.label(), cl.mac.clone());
             widgets::confirm(&w, t("Remove static lease"), Some(&f("{a0} gets an address from the pool again at its next DHCP renewal.", &[("a0", &lbl)])), t("Remove"), true, move || {
-                let lease = lease.clone();
-                apply::run(f("Remove the static lease of {a0}", &[("a0", &lbl)]), move |c| async move { c.uci_delete("dhcp", &lease.name, &[]).await }, |_| refresh_page());
+                let (lease, mac) = (lease.clone(), mac.clone());
+                apply::run(f("Remove the static lease of {a0}", &[("a0", &lbl)]), move |c| async move { c.stage_remove_lease(&lease, Some(&mac)).await }, |_| refresh_page());
             });
         });
         disabled(&r, can_dhcp);
@@ -642,7 +644,7 @@ fn actions(win: &Window, c: &NetClient, optional: &[OptionalPackage], this_phone
 fn static_dialog(win: &Window, c: &NetClient) {
     let ip0 = c.static_lease.as_ref().map(|s| s.opt("ip")).filter(|s| !s.is_empty()).or_else(|| c.ipv4.first().cloned()).unwrap_or_default();
     let name0 = c.static_lease.as_ref().map(|s| s.opt("name")).filter(|s| !s.is_empty()).unwrap_or_else(|| c.hostname.clone());
-    let name0: String = name0.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '-' { ch } else { '-' }).collect::<String>().trim_matches('-').to_string();
+    let name0 = leases::form_name(&name0);
     let ip = widgets::entry_row(t("IP address"), &ip0);
     ip.set_input_purpose(gtk::InputPurpose::Number);
     let name = widgets::entry_row(t("Hostname"), &name0);
@@ -659,7 +661,7 @@ fn static_dialog(win: &Window, c: &NetClient) {
         let (ipv, namev, cl) = (i3.text().trim().to_string(), n3.text().trim().to_string(), cl.clone());
         let lease = cl.static_lease.clone();
         let mac = cl.mac.clone();
-        apply::run(f("Static lease for {a0}", &[("a0", &cl.label())]), move |c| async move { c.stage_static_lease(&mac, &ipv, &namev, lease.as_ref()).await }, |_| refresh_page());
+        apply::run(f("Static lease for {a0}", &[("a0", &cl.label())]), move |c| async move { c.stage_static_lease(&mac, &ipv, &namev, lease.as_ref().map(|l| (l, mac.as_str()))).await }, |_| refresh_page());
     });
 }
 
@@ -830,6 +832,7 @@ fn do_block(win: &Window, c: &NetClient, target: BlockTarget, schedule: Option<B
             apply::run(
                 f("Change the block of {a0}", &[("a0", &label)]),
                 move |cl| async move {
+                    let section = cl.uci_now("firewall", &section).await?;
                     let ops = BlockRules::update_ops(&section, target, schedule.as_ref()).ok_or(RouterError::Ubus(2, None))?;
                     cl.stage(&ops).await
                 },
@@ -841,6 +844,7 @@ fn do_block(win: &Window, c: &NetClient, target: BlockTarget, schedule: Option<B
             apply::run(
                 f("Block {a0} from the internet", &[("a0", &label)]),
                 move |cl| async move {
+                    cl.not_blocked_yet(std::slice::from_ref(&mac)).await?;
                     let ops = BlockRules::block_ops(&mac, &lbl, target, schedule.as_ref()).ok_or(RouterError::Ubus(2, None))?;
                     cl.stage(&ops).await
                 },
@@ -862,9 +866,9 @@ fn undo_block(label: &str, mac: &str) {
     apply::run(
         f("Allow {a0} on the internet again", &[("a0", &label)]),
         move |cl| async move {
-            let rules = cl.uci_get("firewall", Some("rule")).await?;
-            let added = rules.into_iter().find(|r| BlockRules::is_ours(r) && r.list("src_mac").iter().any(|m| norm_mac(m) == mac));
-            match added.and_then(|r| BlockRules::unblock_ops(&r)) {
+            let rules = cl.uci_fresh("firewall", "rule").await?;
+            let added = rules.into_iter().find(|r| BlockRules::is_ours(r) && r.words("src_mac").iter().any(|m| norm_mac(m) == mac));
+            match added.and_then(|r| BlockRules::unblock_ops(&r, Some(&mac))) {
                 Some(ops) => cl.stage(&ops).await,
                 None => Ok(()),
             }
@@ -878,17 +882,19 @@ fn confirm_unblock(win: &Window, c: &NetClient) {
     let rule = BlockRules::parse(&section);
     let label = c.label();
     let (w, mac) = (win.clone(), c.mac.clone());
-    widgets::confirm(win, t("Allow the internet again"), Some(&f("{a0} can reach the internet again. Applied with rollback.", &[("a0", &label)])), t("Allow the internet again"), false, move || unblock(&w, &section, rule.clone(), &label, &mac));
+    widgets::confirm(win, t("Allow the internet again"), Some(&f("{a0} can reach the internet again. Applied with rollback.", &[("a0", &label)])), t("Allow the internet again"), false, move || unblock(&w, &section, rule.clone(), &label, Some(&mac)));
 }
 
-/// Removes a block, then offers to put it back as it was.
-fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &str, mac: &str) {
-    let s = section.clone();
-    let (w, lbl, mac) = (win.clone(), label.to_string(), mac.to_string());
+/// Removes a block (with a `mac`: of that device only), then offers to put it back as it was.
+fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &str, mac: Option<&str>) {
+    let (s, whole) = (section.clone(), section.clone());
+    let (w, lbl, mac) = (win.clone(), label.to_string(), mac.map(str::to_string));
+    let one = mac.clone();
     apply::run(
         f("Allow {a0} on the internet again", &[("a0", &label)]),
         move |cl| async move {
-            let ops = BlockRules::unblock_ops(&s).ok_or(RouterError::Ubus(2, None))?;
+            let s = cl.uci_now("firewall", &s).await?;
+            let ops = BlockRules::unblock_ops(&s, one.as_deref()).ok_or(RouterError::Ubus(2, None))?;
             cl.stage(&ops).await
         },
         move |ok| {
@@ -901,12 +907,18 @@ fn unblock(win: &Window, section: &UciSection, rule: Option<BlockRule>, label: &
             if let (true, Some(r)) = (ok, rule) {
                 let (lbl2, mac) = (lbl.clone(), mac.clone());
                 w.toast_undo(&f("{a0} can reach the internet again", &[("a0", &lbl)]), move || {
-                    let (r, mac) = (r.clone(), mac.clone());
+                    let (r, mac, whole) = (r.clone(), mac.clone(), whole.clone());
                     let name = if r.label.is_empty() { lbl2.clone() } else { r.label.clone() };
                     apply::run(
                         f("Block {a0} from the internet", &[("a0", &lbl2)]),
                         move |cl| async move {
-                            let ops = BlockRules::block_ops(&mac, &name, r.target, r.schedule.as_ref()).ok_or(RouterError::Ubus(2, None))?;
+                            // The whole rule comes back as it was, unless it still blocks other devices.
+                            let (macs, ops) = match mac {
+                                Some(m) if r.macs.len() != 1 => (vec![m.clone()], BlockRules::block_ops(&m, &name, r.target, r.schedule.as_ref())),
+                                _ => (r.macs.clone(), BlockRules::again_ops(&whole)),
+                            };
+                            let ops = ops.ok_or(RouterError::Ubus(2, None))?;
+                            cl.not_blocked_yet(&macs).await?;
                             cl.stage(&ops).await
                         },
                         |_| {
@@ -1074,8 +1086,7 @@ pub fn open_blocked(win: &Window) {
                         let un = widgets::button_row(t("Allow the internet again"), None, Some("object-select-symbolic"), move || {
                             let (w2, s, ru, n) = (w.clone(), s.clone(), ru.clone(), n.clone());
                             widgets::confirm(&w, t("Allow the internet again"), Some(&f("{a0} can reach the internet again. Applied with rollback.", &[("a0", &n)])), t("Allow the internet again"), false, move || {
-                                let mac = ru.macs.first().cloned().unwrap_or_default();
-                                unblock(&w2, &s, Some(ru.clone()), &n, &mac)
+                                unblock(&w2, &s, Some(ru.clone()), &n, None)
                             });
                         });
                         un.add_css_class("accent-title");

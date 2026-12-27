@@ -95,6 +95,7 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
     let fill = {
         let (holder, win) = (holder.clone(), win.clone());
         move || {
+            super::widgets::let_go(&holder);
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
             }
@@ -632,6 +633,9 @@ impl Feed {
                 match r {
                     Ok(v) => {
                         set_error(&me, None);
+                        if !me.keep.get() {
+                            super::widgets::let_go(&me.content);
+                        }
                         while let Some(c) = me.content.first_child().filter(|_| !me.keep.get()) {
                             me.content.remove(&c);
                         }
@@ -713,6 +717,7 @@ impl Feed {
 }
 
 fn set_error(me: &Rc<FeedInner>, msg: Option<&str>) {
+    super::widgets::let_go(&me.error);
     while let Some(c) = me.error.first_child() {
         me.error.remove(&c);
     }

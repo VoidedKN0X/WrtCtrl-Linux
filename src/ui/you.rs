@@ -19,6 +19,7 @@ pub fn open(win: &Window) {
     let fill = {
         let (holder, win) = (holder.clone(), win.clone());
         move || {
+            super::widgets::let_go(&holder);
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
             }

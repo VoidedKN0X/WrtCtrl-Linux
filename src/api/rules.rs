@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use super::calls::{UciSection, UciValue, UciValues};
-use super::clients::BLOCK_RULE_PREFIX;
+use super::clients::{UciOp, BLOCK_RULE_PREFIX};
 use super::extras::{is_ipv4, is_ipv6};
 
 /// Blank `src` is "from this router", blank `dest` is "to this router", "*" is any zone.
@@ -158,6 +158,32 @@ pub fn values(r: &TrafficRule) -> UciValues {
     v
 }
 
+/// What an edit sends: only what `r` has other than `shown`, the rule the form was opened with. `now` is the rule on the router.
+pub fn edit_ops(r: &TrafficRule, shown: &UciSection, now: &UciSection) -> Vec<UciOp> {
+    let was = of(shown);
+    let ports = |x: &TrafficRule| if has_ports(&x.proto) { words(&x.dest_port) } else { vec![] };
+    let changed = |k: &str| match k {
+        "name" => r.name.trim() != was.name,
+        "src" => r.src != was.src,
+        "dest" => r.dest != was.dest,
+        "proto" | "icmp_type" => r.proto != was.proto,
+        "src_ip" => words(&r.src_ip) != words(&was.src_ip),
+        "dest_ip" => words(&r.dest_ip) != words(&was.dest_ip),
+        "dest_port" => ports(r) != ports(&was),
+        _ => r.target != was.target,
+    };
+    let set: UciValues = values(r).into_iter().filter(|(k, _)| changed(k)).collect();
+    let gone: Vec<String> = cleared(r, now).into_iter().filter(|k| changed(k)).collect();
+    let mut ops = vec![];
+    if !set.is_empty() {
+        ops.push(UciOp::Set { config: "firewall".into(), section: now.name.clone(), values: set });
+    }
+    if !gone.is_empty() {
+        ops.push(UciOp::Delete { config: "firewall".into(), section: now.name.clone(), options: gone });
+    }
+    ops
+}
+
 /// The options an edited rule must lose because `r` leaves them empty.
 pub fn cleared(r: &TrafficRule, old: &UciSection) -> Vec<String> {
     let kept: Vec<String> = values(r).into_iter().map(|(k, _)| k).collect();
@@ -176,7 +202,7 @@ mod tests {
     use serde_json::json;
 
     fn section(o: serde_json::Value) -> UciSection {
-        UciSection { name: "cfg1".into(), kind: "rule".into(), index: 1, options: o }
+        UciSection { name: "cfg1".into(), kind: "rule".into(), index: 1, options: o, ..Default::default() }
     }
 
     #[test]
@@ -240,6 +266,13 @@ mod tests {
         assert!(v.contains(&("dest".to_string(), UciValue::S("lan".into()))));
         assert!(!v.iter().any(|(k, _)| k == "src_ip"));
         assert_eq!(cleared(&edited, &s), vec!["src_ip".to_string(), "icmp_type".to_string()]);
+        // An edit writes only what was changed, over what is there now.
+        let now = section(json!({"name": "Allow-Ping", "src": "wan", "proto": "icmp", "icmp_type": "echo-request", "limit": "5/sec", "target": "ACCEPT", "src_ip": "10.0.0.9"}));
+        assert!(edit_ops(&of(&s), &s, &now).is_empty());
+        assert_eq!(edit_ops(&TrafficRule { target: "DROP".into(), ..of(&s) }, &s, &now), vec![UciOp::Set { config: "firewall".into(), section: "cfg1".into(), values: vec![("target".into(), "DROP".into())] }]);
+        let ops = edit_ops(&edited, &s, &now);
+        assert!(matches!(&ops[0], UciOp::Set { values, .. } if values.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>() == ["dest", "proto", "dest_port"]), "{ops:?}");
+        assert!(matches!(&ops[1], UciOp::Delete { options, .. } if options == &["src_ip", "icmp_type"]), "{ops:?}");
         // A rule without a target drops, as fw4 does.
         assert_eq!(of(&section(json!({"name": "x"}))).target, "DROP");
     }

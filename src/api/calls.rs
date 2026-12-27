@@ -474,6 +474,8 @@ pub fn parse_usage(stdout: &str) -> std::collections::HashMap<String, Usage> {
 pub struct UciSection {
     pub name: String,
     pub kind: String,
+    /// It has no name of its own: the router names it by its place (see fresh.rs).
+    pub anonymous: bool,
     pub index: i64,
     pub options: Value,
 }
@@ -488,6 +490,10 @@ impl UciSection {
     pub fn list(&self, key: &str) -> Vec<String> {
         self.options.strs(key)
     }
+    /// A list that may also be written as one option with spaces, such as the MAC addresses of a host.
+    pub fn words(&self, key: &str) -> Vec<String> {
+        self.list(key).iter().flat_map(|x| x.split_whitespace()).map(str::to_string).collect()
+    }
     pub fn flag(&self, key: &str, default: bool) -> bool {
         self.options.flag(key, default)
     }
@@ -500,7 +506,7 @@ pub fn parse_uci(values: &Value) -> Vec<UciSection> {
         .filter(|(_, v)| v.is_object())
         .map(|(name, o)| {
             let opts: Map<String, Value> = o.as_object().map(|m| m.iter().filter(|(k, _)| !k.starts_with('.')).map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
-            UciSection { name: o.s(".name").unwrap_or_else(|| name.clone()), kind: o.st(".type"), index: o.int(".index", 0), options: Value::Object(opts) }
+            UciSection { name: o.s(".name").unwrap_or_else(|| name.clone()), kind: o.st(".type"), anonymous: o.flag(".anonymous", false), index: o.int(".index", 0), options: Value::Object(opts) }
         })
         .collect();
     list.sort_by_key(|s| s.index);
@@ -846,6 +852,8 @@ impl Ubus {
             args["type"] = json!(k);
         }
         match self.call("uci", "get", args, false).await {
+            // An answer without the settings doesn't mean that there are none.
+            Ok(d) if d.o("values").is_null() => Err(RouterError::NotAsExpected(super::fresh::Why::Unreadable)),
             Ok(d) => Ok(parse_uci(d.o("values"))),
             // An empty or missing config (no wireless on an x86 router) isn't an error for the caller.
             Err(e) if e.is_code(super::status::NOT_FOUND) => Ok(vec![]),

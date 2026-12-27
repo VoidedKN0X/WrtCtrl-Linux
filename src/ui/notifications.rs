@@ -32,6 +32,7 @@ fn normalize_server(raw: &str) -> Option<String> {
 }
 
 fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
+    super::widgets::let_go(body);
     while let Some(c) = body.first_child() {
         body.remove(&c);
     }

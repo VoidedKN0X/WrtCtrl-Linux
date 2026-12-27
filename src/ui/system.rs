@@ -118,6 +118,7 @@ fn rerender() {
 }
 
 fn render(win: &Window, rest: &gtk::Box, optional: &Rc<RefCell<Option<Vec<OptionalPackage>>>>) {
+    super::widgets::let_go(rest);
     while let Some(c) = rest.first_child() {
         rest.remove(&c);
     }
@@ -304,6 +305,7 @@ pub fn open_services(win: &Window) {
     let render: Rc<dyn Fn()> = {
         let (win, data, list, search) = (win.clone(), data.clone(), list.clone(), search.clone());
         Rc::new(move || {
+            super::widgets::let_go(&list);
             while let Some(c) = list.first_child() {
                 list.remove(&c);
             }

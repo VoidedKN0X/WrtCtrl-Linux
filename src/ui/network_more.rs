@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use crate::api::calls::{vals, UciSection};
+use crate::api::calls::{vals, UciSection, UciValue};
 use crate::api::extras::{is_diag_host, is_dns_name, is_ipv4, is_ipv6, DdnsService, DiagTool, MwanInterface, MwanStatus, TailscalePeer, TailscaleStatus, WgInstance, WgPeerConfig, TAILSCALE};
 use crate::data::session;
 use crate::fmt;
@@ -122,11 +122,11 @@ pub fn open_firewall(win: &Window) {
         }
         for r in &rules {
             let name = if r.opt("name").is_empty() { r.name.clone() } else { r.opt("name") };
-            let (section, n2) = (r.name.clone(), name.clone());
+            let (rs, n2) = (UciSection::clone(r), name.clone());
             g.add(&switch(&name, &rule_summary(r), r.flag("enabled", true), can_edit, move |on| {
-                let (section, n2) = (section.clone(), n2.clone());
+                let rs = rs.clone();
                 let what = if on { f("Switch firewall rule {a0} on", &[("a0", &n2)]) } else { f("Switch firewall rule {a0} off", &[("a0", &n2)]) };
-                change(what, move |c| async move { c.uci_set("firewall", &section, &vals(&[("enabled", if on { "1" } else { "0" }.into())])).await });
+                change(what, move |c| async move { c.uci_enable("firewall", &rs, on).await });
             }));
         }
         // Rules that block a device belong to Blocked devices and are changed there.
@@ -283,24 +283,18 @@ fn rule_page(win: &Window, section: Option<UciSection>, all: &[UciSection]) {
             if !rules::problems(&out).is_empty() {
                 return;
             }
-            let mut values = rules::values(&out);
             let n = out.name.trim().to_string();
             w.pop();
             match section.clone() {
                 None => change(f("Add firewall rule {a0}", &[("a0", &n)]), move |c| async move {
+                    let mut values = rules::values(&out);
                     values.push(("enabled".into(), "1".into()));
                     c.uci_add("firewall", "rule", &values).await.map(|_| ())
                 }),
-                Some(s) => {
-                    let gone = rules::cleared(&out, &s);
-                    change(f("Change firewall rule {a0}", &[("a0", &n)]), move |c| async move {
-                        c.uci_set("firewall", &s.name, &values).await?;
-                        if !gone.is_empty() {
-                            c.uci_delete("firewall", &s.name, &gone).await?;
-                        }
-                        Ok(())
-                    })
-                }
+                Some(s) => change(f("Change firewall rule {a0}", &[("a0", &n)]), move |c| async move {
+                    let now = c.uci_now("firewall", &s).await?;
+                    c.stage(&rules::edit_ops(&out, &s, &now)).await
+                }),
             }
         });
     }
@@ -313,11 +307,11 @@ fn rule_page(win: &Window, section: Option<UciSection>, all: &[UciSection]) {
         let w = win.clone();
         let g = Group::new(None);
         let del = widgets::button_row(t("Delete rule"), None, Some("user-trash-symbolic"), move || {
-            let (w2, section, shown2) = (w.clone(), s.name.clone(), shown.clone());
+            let (w2, section, shown2) = (w.clone(), s.clone(), shown.clone());
             widgets::confirm(&w, t("Delete rule"), Some(&f("{a0} is removed. Applied with rollback.", &[("a0", &shown)])), t("Remove"), true, move || {
                 let section = section.clone();
                 w2.pop();
-                change(f("Delete firewall rule {a0}", &[("a0", &shown2)]), move |c| async move { c.uci_delete("firewall", &section, &[]).await });
+                change(f("Delete firewall rule {a0}", &[("a0", &shown2)]), move |c| async move { c.uci_remove("firewall", &section).await });
             });
         });
         del.add_css_class("critical-title");
@@ -348,12 +342,12 @@ pub fn open_hostnames(win: &Window) {
                     widgets::row(&name, Some(&ip), Some("tag-symbolic"))
                 };
                 if can_edit {
-                    let (w2, section, n2) = (w.clone(), h.name.clone(), name.clone());
+                    let (w2, section, n2) = (w.clone(), h.clone(), name.clone());
                     let del = widgets::icon_button("user-trash-symbolic", t("Remove"), move |_| {
                         let (section, n2) = (section.clone(), n2.clone());
                         widgets::confirm(&w2, t("Remove hostname"), Some(&f("Remove {a0}? The router’s DNS stops answering for this name.", &[("a0", &n2)])), t("Remove"), true, move || {
                             let section = section.clone();
-                            change(f("Remove hostname {a0}", &[("a0", &n2)]), move |c| async move { c.uci_delete("dhcp", &section, &[]).await });
+                            change(f("Remove hostname {a0}", &[("a0", &n2)]), move |c| async move { c.uci_remove("dhcp", &section).await });
                         });
                     });
                     del.add_css_class("error-text");
@@ -397,7 +391,7 @@ fn hostname_dialog(win: &Window, section: Option<UciSection>) {
         change(what, move |c| async move {
             match section {
                 None => c.uci_add("dhcp", "domain", &values).await.map(|_| ()),
-                Some(s) => c.uci_set("dhcp", &s.name, &values).await,
+                Some(s) => c.uci_change("dhcp", &s, values.into_iter().filter(|(k, v)| *v != UciValue::S(s.opt(k))).collect()).await,
             }
         });
     });
@@ -708,11 +702,11 @@ pub fn open_wireguard(win: &Window) {
                         }
                         lines.push(f("{a0} received · {a1} sent", &[("a0", &fmt::bytes(s.rx_bytes)), ("a1", &fmt::bytes(s.tx_bytes))]));
                     }
-                    let (section, n2) = (p.section.clone(), name.clone());
+                    let (peer, n2, iface) = (p.clone(), name.clone(), iface.clone());
                     g.add(&switch(&name, &lines.join("\n"), !p.disabled, can_edit, move |on| {
-                        let (section, n2) = (section.clone(), n2.clone());
+                        let (peer, iface) = (peer.clone(), iface.clone());
                         let what = if on { f("Switch WireGuard peer {a0} on", &[("a0", &n2)]) } else { f("Switch WireGuard peer {a0} off", &[("a0", &n2)]) };
-                        change(what, move |c| async move { c.uci_set("network", &section, &vals(&[("disabled", if on { "0" } else { "1" }.into())])).await });
+                        change(what, move |c| async move { c.peer_enable(&iface, &peer.section, &peer.public_key, on).await });
                     }));
                 }
                 b.append(&g.root);

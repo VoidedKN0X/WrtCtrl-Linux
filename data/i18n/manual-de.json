@@ -1,4 +1,8 @@
 {
+"This entry isn't on the router any more, or it was changed there. Nothing was changed now.": "Dieser Eintrag ist nicht mehr auf dem Router, oder er wurde dort geändert. Jetzt wurde nichts geändert.",
+"The router didn't give these settings in a form WrtCtrl can read. Nothing was changed.": "Der Router hat diese Einstellungen nicht in einer Form geliefert, die WrtCtrl lesen kann. Es wurde nichts geändert.",
+"This device already has a static lease. Nothing was changed.": "Dieses Gerät hat schon eine statische Lease. Es wurde nichts geändert.",
+"This device is already blocked. Nothing was changed.": "Dieses Gerät ist schon blockiert. Es wurde nichts geändert.",
 "Check again": "Erneut prüfen",
 "Connection problem": "Verbindungsproblem",
 "Couldn't load this": "Konnte das nicht laden",

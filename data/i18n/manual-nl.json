@@ -1,4 +1,8 @@
 {
+"This entry isn't on the router any more, or it was changed there. Nothing was changed now.": "Dit item staat niet meer op de router, of het is daar gewijzigd. Er is nu niets veranderd.",
+"The router didn't give these settings in a form WrtCtrl can read. Nothing was changed.": "De router gaf deze instellingen niet in een vorm die WrtCtrl kan lezen. Er is niets veranderd.",
+"This device already has a static lease. Nothing was changed.": "Dit apparaat heeft al een vaste lease. Er is niets veranderd.",
+"This device is already blocked. Nothing was changed.": "Dit apparaat is al geblokkeerd. Er is niets veranderd.",
 "Check again": "Opnieuw controleren",
 "Connection problem": "Verbindingsprobleem",
 "Couldn't load this": "Kon dit niet laden",
