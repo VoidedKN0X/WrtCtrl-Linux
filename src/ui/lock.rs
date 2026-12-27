@@ -465,6 +465,7 @@ pub fn lock_screen(win: &Window) {
     }
     let finger = gtk::Button::builder().css_classes(["pill"]).build();
     finger.set_child(Some(&adw::ButtonContent::builder().icon_name("auth-fingerprint-symbolic").label(t("Use fingerprint")).build()));
+    crate::ui::fit::button(&finger);
     let bio = lock::biometric_enabled() && !lock::pin_required();
     finger.set_visible(bio);
     p.bottom.append(&finger);
@@ -917,6 +918,7 @@ async fn confirm_prompt(win: &Window) -> bool {
     if bio {
         let finger = gtk::Button::builder().css_classes(["pill"]).build();
         finger.set_child(Some(&adw::ButtonContent::builder().icon_name("auth-fingerprint-symbolic").label(t("Use fingerprint")).build()));
+        crate::ui::fit::button(&finger);
         p.bottom.append(&finger);
         let (p2, finish) = (p.clone(), finish.clone());
         let said = Rc::new(Cell::new(false));
