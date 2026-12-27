@@ -110,9 +110,10 @@ fn content(win: &Window) -> gtk::Box {
                 lock_ui::pin_request(&w, lock_ui::Request::Fingerprint, move || {
                     let (w, at) = (w2.clone(), lock::locks());
                     let front = w.widget().clone();
+                    let stays = lock_ui::page_stays(&w);
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let matched = fprint::ask(None, || lock::locks() == at && front.is_active()).await == fprint::Answer::Match;
+                        let matched = fprint::ask(None, || lock::locks() == at && front.is_active() && stays()).await == fprint::Answer::Match;
                         // (No answer about the fingers: nothing to compare with at the next lock.)
                         let fingers = if matched { fprint::fingers().await.filter(|f| !f.is_empty()) } else { None };
                         let ok = lock::locks() == at && fingers.is_some_and(|f| lock::enable_biometric(&f));

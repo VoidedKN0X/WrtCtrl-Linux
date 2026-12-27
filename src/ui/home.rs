@@ -27,6 +27,9 @@ pub fn avatar(win: &Window) -> gtk::Widget {
                 }
                 None => b.set_icon_name("avatar-default-symbolic"),
             }
+            // set_label says that the initial is the button's name; it is "You".
+            b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+            b.update_property(&[gtk::accessible::Property::Label(t("You"))]);
             let a = session::access();
             dot.set_visible(session::active().is_some() && !a.loading && a.error.is_none());
         }

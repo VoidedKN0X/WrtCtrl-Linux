@@ -560,6 +560,13 @@ pub enum Request {
     Fingerprint,
 }
 
+/// True while the page that shows now stays in front: a question to the reader belongs to that page, and ends with it.
+pub fn page_stays(win: &Window) -> impl Fn() -> bool + 'static {
+    let nav = win.nav().clone();
+    let page = nav.visible_page();
+    move || nav.visible_page() == page
+}
+
 /// Whether this page is the one that shows (and wasn't left with the back button).
 fn in_front(page: &adw::NavigationPage) -> bool {
     page.ancestor(adw::NavigationView::static_type()).and_downcast::<adw::NavigationView>().is_some_and(|v| v.visible_page().as_ref() == Some(page))
