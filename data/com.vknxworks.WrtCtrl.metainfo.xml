@@ -87,6 +87,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-28">
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.25</url>
+    </release>
     <release version="1.0.24" date="2026-12-27">
       <description>
         <p>OpenWrt gives a rule, port forward, static lease, host name, Wi-Fi network or WireGuard peer without a name of its own a name by its place in the list. When somebody deleted an entry above it while the page was open, that name belonged to the next one: a switch, an edit or a delete in WrtCtrl could then change the wrong entry, going by the code. WrtCtrl now reads the router again just before every change, and writes only when the entry is still the one on the screen. Otherwise nothing is changed and it says why.</p>

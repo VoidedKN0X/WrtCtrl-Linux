@@ -4,6 +4,14 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.25 (2026-12-28)
+
+The PIN of the app lock and your routers' saved sign-ins are kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, WrtCtrl says so and your old PIN keeps working. Your PIN and sign-ins also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in WrtCtrl.
+
+With large text, the answers of a question, long lines and "Undo now" are shown whole, and so is an empty page when you hold the phone sideways. A device's long note keeps its last lines after you turn the phone.
+
+Found by testing on a PC with the phone's system, and checked there: a full storage, the change of keyring service with a saved router, "Forgot PIN?", 100 starts in a row, undoing a change the router didn't confirm, and the pages at twice the text size, upright and sideways. Checked on a Fairphone 6 with a stand-in router: the update from 1.0.24 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real finger, a real router.
+
 ## v1.0.24 (2026-12-27)
 
 OpenWrt gives a rule, port forward, static lease, host name, Wi-Fi network or WireGuard peer without a name of its own a name by its place in the list. When somebody deleted an entry above it while the page was open, that name belonged to the next one: a switch, an edit or a delete in WrtCtrl could then change the wrong entry, going by the code. WrtCtrl now reads the router again just before every change, and writes only when the entry is still the one on the screen. Otherwise nothing is changed and it says why.
