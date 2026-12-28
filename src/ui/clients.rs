@@ -102,6 +102,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     outer.append(&search);
     let chips_holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.append(&chips_holder);
+    crate::ui::room::only_with(win.widget(), &chips_holder);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     body.set_margin_bottom(BOTTOM_CLEARANCE);
     body.append(&parts::connection_banner(win));

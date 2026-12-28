@@ -36,9 +36,10 @@ impl Window {
             .default_width(400)
             .default_height(800)
             .width_request(360)
-            .height_request(294)
+            .height_request(140)
             .build();
         crate::ui::cover::install(&win, &overlay);
+        crate::ui::calm::dialogs(&win);
         crate::rt::watch_touch(&win);
         // Test builds, WRTCTRL_DEBUG=frames: how many frames were drawn and how long they took, every 4 s.
         if crate::test_env("WRTCTRL_DEBUG").is_ok_and(|v| v == "frames") {
@@ -109,7 +110,7 @@ impl Window {
         // A new screen never starts with a text field focused (that pops up the on-screen keyboard).
         let w = self.0.win.clone();
         gtk::glib::idle_add_local_once(move || {
-            if GtkWindowExt::focus(&w).is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::TextView>()) {
+            if GtkWindowExt::focus(&w).is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::TextView>()) && w.visible_dialog().is_none() {
                 GtkWindowExt::set_focus(&w, None::<&gtk::Widget>);
             }
         });
