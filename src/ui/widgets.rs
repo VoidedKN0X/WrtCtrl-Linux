@@ -347,6 +347,16 @@ pub fn empty(icon: &str, title: &str, body: Option<&str>) -> adw::StatusPage {
         s.set_description(Some(&glib::markup_escape_text(b)));
     }
     s.add_css_class("compact");
+    // As tall as its text in a page that scrolls: it scrolls by itself, so there it would shrink to its icon when there is
+    // little height.
+    s.connect_realize(|s| {
+        let page = s.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>();
+        if let (Some(p), Some(inner)) = (page, s.first_child().and_downcast::<gtk::ScrolledWindow>()) {
+            if p.vscrollbar_policy() != gtk::PolicyType::Never {
+                inner.set_vscrollbar_policy(gtk::PolicyType::Never);
+            }
+        }
+    });
     s
 }
 
