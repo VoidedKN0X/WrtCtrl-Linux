@@ -79,7 +79,7 @@ async fn ask(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
 async fn fetch(kind: &'static str) -> Found {
     // A keyring that doesn't answer, or holds an item it can't open (still locked), can't tell
     // whether the key is there: that's an error, not "none".
-    let Some(found) = ask(kind, Secret::Get).await else { return Found::Error };
+    let Some(found) = ask(kind, Secret::GetKey).await else { return Found::Error };
     let Some(secret) = found else { return Found::None };
     match base64::engine::general_purpose::STANDARD.decode(&secret[..]) {
         Ok(b) if b.len() == 32 => {
