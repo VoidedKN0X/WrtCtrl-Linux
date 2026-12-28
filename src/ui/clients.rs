@@ -672,6 +672,7 @@ fn notes_dialog(win: &Window, c: &NetClient) {
     let extra = gtk::Box::new(gtk::Orientation::Vertical, 4);
     extra.append(&widgets::label(t("Note")));
     extra.append(&note);
+    widgets::follows_width(&note);
     let (n2, t2, cl, w2) = (nick.clone(), note.clone(), c.clone(), win.clone());
     widgets::form(win, t("Nickname and notes"), Some(t("Kept on this phone only, never sent to the router.")), &[&nick], Some(extra.upcast_ref()), t("Save"), false, || true, move || {
         let b = t2.buffer();
