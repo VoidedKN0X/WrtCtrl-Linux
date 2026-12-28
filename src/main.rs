@@ -57,6 +57,9 @@ pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
 }
 
 fn main() -> gtk::glib::ExitCode {
+    // The main thread owns the main context from here on: a thread that is ready before run() starts would take it otherwise, and the app wouldn't open.
+    let context = gtk::glib::MainContext::default();
+    let _main = context.acquire();
     data::guard::harden_process();
     // How the lock's file is, before anything is written.
     data::lock::init();
