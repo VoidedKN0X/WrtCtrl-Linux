@@ -300,7 +300,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
 }
 
 /// The buttons of a question show their whole text, on two lines when it's long in large text.
-fn whole_buttons(w: &gtk::Widget) {
+pub fn whole_buttons(w: &gtk::Widget) {
     if let Some(l) = w.downcast_ref::<gtk::Button>().and_then(|b| b.child()).and_downcast::<gtk::Label>() {
         l.set_ellipsize(gtk::pango::EllipsizeMode::None);
         l.set_wrap(true);

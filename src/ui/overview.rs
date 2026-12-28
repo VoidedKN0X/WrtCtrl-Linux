@@ -722,7 +722,7 @@ fn wan_card(win: &Window, w: Option<&NetInterface>, w6: Option<&NetInterface>) -
     }
     c.append(&head);
     let Some(w) = w else {
-        c.append(&gtk::Label::builder().label(t("No WAN interface found.")).xalign(0.0).css_classes(["muted"]).build());
+        c.append(&gtk::Label::builder().label(t("No WAN interface found.")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["muted"]).build());
         c.add_css_class("ctrl-card");
         c.add_css_class("card-margin");
         return c.upcast();

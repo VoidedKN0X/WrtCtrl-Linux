@@ -23,10 +23,11 @@ use crate::ui::window::Window;
 /// `on` gets their states.
 pub fn typed_confirm(win: &Window, title: &str, body: &str, expected: &str, confirm_label: &str, extra: Vec<(String, bool)>, on: impl Fn(Vec<bool>) + 'static) {
     let d = adw::AlertDialog::new(Some(title), Some(body));
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let checks: Vec<gtk::CheckButton> = extra.iter().map(|(l, v)| gtk::CheckButton::builder().label(l).active(*v).build()).collect();
     for c in &checks {
-        if let Some(l) = c.child().and_downcast::<gtk::Label>() {
+        if let Some(l) = c.last_child().and_downcast::<gtk::Label>() {
             l.set_wrap(true);
         }
         b.append(c);

@@ -97,6 +97,7 @@ fn on_state(win: &Window, st: ApplyState) {
         }
         ApplyState::Confirming { what, deadline, timeout } => {
             let d = adw::AlertDialog::new(Some(&f("Confirm changes within {a0} s", &[("a0", &timeout)])), Some(&what));
+            d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
             d.set_can_close(false);
             let b = body_box();
             let left = gtk::Label::builder().css_classes(["big-number", "accent-text"]).build();
