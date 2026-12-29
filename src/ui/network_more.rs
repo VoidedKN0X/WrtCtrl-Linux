@@ -404,7 +404,7 @@ thread_local! {
 }
 
 pub fn open_diagnostics(win: &Window) {
-    let (page, _, body) = parts::screen(t("Ping and traceroute"));
+    let (page, _, body) = parts::screen_with_output(t("Ping and traceroute"));
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list", "group-body"]).margin_top(14).build();
     let host = widgets::entry_row(t("Hostname or IP address"), &DIAG_HOST.with(|h| h.borrow().clone()));
     host.set_input_purpose(gtk::InputPurpose::Url);

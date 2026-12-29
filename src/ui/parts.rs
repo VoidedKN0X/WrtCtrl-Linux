@@ -402,7 +402,11 @@ pub fn line_chart(times: Vec<i64>, series: Vec<Series>, format: impl Fn(f64) -> 
     }
     {
         let (at, sx) = (at.clone(), start_x.clone());
-        drag.connect_drag_update(move |_, dx, _| at(sx.get() + dx));
+        drag.connect_drag_update(move |g, dx, dy| {
+            // By finger the page's "back" takes a drag to the right otherwise, and the page closes.
+            crate::ui::aside::right(g, dx, dy);
+            at(sx.get() + dx)
+        });
     }
     {
         let r = release.clone();
@@ -753,6 +757,15 @@ pub fn note(text: &str) -> gtk::Label {
 pub fn screen(title: &str) -> (adw::NavigationPage, adw::HeaderBar, gtk::Box) {
     let body = crate::ui::widgets::column();
     let (page, header) = crate::ui::widgets::page(title, &crate::ui::widgets::scroll(&body));
+    (page, header, body)
+}
+
+/// The same, for a page that can show a long text of the router: a mouse press on it doesn't move the page.
+pub fn screen_with_output(title: &str) -> (adw::NavigationPage, adw::HeaderBar, gtk::Box) {
+    let body = crate::ui::widgets::column();
+    let sc = crate::ui::widgets::scroll(&body);
+    crate::ui::stays::stays(&sc);
+    let (page, header) = crate::ui::widgets::page(title, &sc);
     (page, header, body)
 }
 

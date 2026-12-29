@@ -397,7 +397,7 @@ fn do_action(win: &Window, s: &Service, action: &'static str) {
 const CORE_PACKAGES: [&str; 22] = ["base-files", "busybox", "kernel", "procd", "ubus", "ubusd", "libubox", "rpcd", "uhttpd", "netifd", "fstools", "apk-mbedtls", "apk-openssl", "opkg", "dropbear", "firewall4", "nftables", "dnsmasq", "odhcpd", "musl", "libc", "libgcc"];
 
 pub fn open_packages(win: &Window) {
-    let (page, header, body) = parts::screen(t("Packages"));
+    let (page, header, body) = parts::screen_with_output(t("Packages"));
     let selected: Rc<RefCell<BTreeSet<String>>> = Rc::new(RefCell::new(BTreeSet::new()));
     let status = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let output = gtk::Box::new(gtk::Orientation::Vertical, 0);
