@@ -661,10 +661,12 @@ pub fn open_logs(win: &Window) {
     };
     {
         let (f2, r) = (filter.clone(), render.clone());
-        body.append(&widgets::chips(vec![(LogFilter::All, t("All").to_string()), (LogFilter::Kernel, t("Kernel").into()), (LogFilter::Dnsmasq, t("dnsmasq").into()), (LogFilter::Hostapd, t("hostapd").into()), (LogFilter::Errors, t("Errors").into())], Some(LogFilter::All), move |v| {
+        let chips = widgets::chips(vec![(LogFilter::All, t("All").to_string()), (LogFilter::Kernel, t("Kernel").into()), (LogFilter::Dnsmasq, t("dnsmasq").into()), (LogFilter::Hostapd, t("hostapd").into()), (LogFilter::Errors, t("Errors").into())], Some(LogFilter::All), move |v| {
             f2.set(v);
             r();
-        }));
+        });
+        body.append(&chips);
+        crate::ui::room::only_with(win.widget(), &chips);
     }
     {
         let r = render.clone();
