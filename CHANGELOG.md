@@ -4,6 +4,14 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-29)
+
+Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search in Clients and in the log keeps its field and the cursor in sight; the tab bar and the log's filters step aside meanwhile. A long note about a device follows the line you type. With large text, notices, the log and the search are shown whole.
+
+The overview no longer keeps every old chart in memory while it is open.
+
+Found by testing on a PC with the phone's system, and checked there with a made-up router: typing in windows as low as the keyboard leaves, at normal and twice the text size, a note of 40 lines, all pages upright and sideways, and 100 starts in a row. Checked on a Fairphone 6, also with a made-up router: the update from 1.0.25 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real router, a real finger, and turning the phone itself.
+
 ## v1.0.25 (2026-12-28)
 
 The PIN of the app lock and your routers' saved sign-ins are kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, WrtCtrl says so and your old PIN keeps working. Your PIN and sign-ins also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in WrtCtrl.
