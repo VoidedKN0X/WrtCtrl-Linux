@@ -409,7 +409,12 @@ in (an autostart entry with `--background`). Turn **Run in the background** off 
 
 ## Privacy
 
-WrtCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+WrtCtrl has no server of its own and no analytics. It only talks to:
+
+- **the OpenWrt routers you add**; the firmware check is done by the router itself
+- **your ntfy server**, only when you turn on push
+
+The links on the You page and the links you tap open in your browser.
 
 ## Security
 
