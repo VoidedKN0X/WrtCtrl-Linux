@@ -162,6 +162,7 @@ fn clear(b: &gtk::Box) {
     super::widgets::let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -674,6 +675,7 @@ fn notes_dialog(win: &Window, c: &NetClient) {
     extra.append(&widgets::label(t("Note")));
     extra.append(&note);
     widgets::follows_width(&note);
+    widgets::follows_cursor(&note);
     let (n2, t2, cl, w2) = (nick.clone(), note.clone(), c.clone(), win.clone());
     widgets::form(win, t("Nickname and notes"), Some(t("Kept on this phone only, never sent to the router.")), &[&nick], Some(extra.upcast_ref()), t("Save"), false, || true, move || {
         let b = t2.buffer();

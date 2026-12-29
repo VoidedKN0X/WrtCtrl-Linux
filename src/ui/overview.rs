@@ -289,6 +289,7 @@ fn clear(b: &gtk::Box) {
     super::widgets::let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -458,6 +459,7 @@ fn throughput() -> (gtk::Box, SetRates) {
         set_text(&sub_label, &sub);
         while let Some(c) = card.first_child() {
             card.remove(&c);
+            crate::ui::release::removed(&c);
         }
         card.set_visible(points.len() >= 2);
         if points.len() >= 2 && !test_off("chart") {
