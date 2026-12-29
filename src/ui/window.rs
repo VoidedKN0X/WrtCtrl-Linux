@@ -36,7 +36,7 @@ impl Window {
             .default_width(400)
             .default_height(800)
             .width_request(360)
-            .height_request(140)
+            .height_request(120)
             .build();
         crate::ui::cover::install(&win, &overlay);
         crate::ui::calm::dialogs(&win);

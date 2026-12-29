@@ -129,7 +129,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         // TabTitle: the tab's name under the wordmark (Overview shows the router's name instead).
         if name != "overview" {
             let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            col.append(&gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-title"]).build());
+            let big = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tab-title"]).build();
+            // (With the keyboard open on a phone on its side the search field would be below the edge.)
+            crate::ui::room::only_with(win.widget(), &big);
+            col.append(&big);
             content.set_vexpand(true);
             col.append(&content);
             tv.set_content(Some(&col));

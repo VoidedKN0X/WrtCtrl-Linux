@@ -185,6 +185,7 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
     // First start only: bring the settings and the list of routers over from a file.
     if first {
         let b = gtk::Button::builder().label(t("Import settings from a file")).css_classes(["flat"]).halign(gtk::Align::Center).margin_top(8).build();
+        crate::ui::fit::button(&b);
         let w = win.clone();
         b.connect_clicked(move |_| crate::ui::settings::import(&w));
         form_box.append(&b);

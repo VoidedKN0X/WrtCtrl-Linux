@@ -697,7 +697,8 @@ pub fn open_logs(win: &Window) {
             },
         )
     };
-    body.append(feed.widget());
+    // (Large text on a phone on its side: loading or an error with search and filters above it is higher than the screen.)
+    body.append(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(feed.widget()).build());
     body.append(&scroller);
     {
         let adj = scroller.vadjustment();
