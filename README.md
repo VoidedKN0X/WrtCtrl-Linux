@@ -79,8 +79,11 @@ Everything WrtCtrl for Android does, on a Linux phone:
   floating pill tab bar (see-through in the bar tone over a blur of what scrolls under it; the selected tab on a soft accent block with its
   name). System, Light, Dark and Pure black themes; **Colour from wallpaper** (on by default) takes the
   tones from the phone's accent colour, otherwise from WrtCtrl's violet; **Reduce transparency** makes the
-  tab bar solid. Switches and tabs tick through feedbackd. The system fonts only. A tablet layout, and
+  tab bar solid. The system fonts only. A tablet layout, and
   English, Dutch, French and German following the phone's language.
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one after a wrong
+  PIN. They follow the phone's own feedback setting (feedbackd): on silent nothing vibrates. The app has
+  no switch of its own for them.
 - **A hidden easter egg** on the Wi-Fi screen.
 
 ## Install on your phone (postmarketOS / Alpine, aarch64)
@@ -402,7 +405,7 @@ uclient-fetch -q -O /dev/null --post-data="lease" "$PUSH"
 
 A push is only a wake-up call: WrtCtrl ignores what it says and checks your routers, at most once a
 minute. With notifications on, WrtCtrl keeps running with its window closed and starts when you log
-in (an autostart entry with `--background`). Turn **Run in the background** off (Notifications) and WrtCtrl ends with its window and doesn't start at login (notifications only while it's open).
+in (an autostart entry with `--background`). Turn **Run in the background** off (Notifications) and WrtCtrl ends with its window and doesn't start at login (notifications only while it's open). With [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on, WrtCtrl doesn't keep running for the checks: NtfyCtrl's small service wakes it for each push or check.
 
 ## Privacy
 
@@ -422,8 +425,7 @@ as sensitive for clipboard previews, the Android battery-optimisation rows and t
 note (Linux has no per-app battery limits; WrtCtrl keeps running in the background and starts at login
 while background checks are on), the notification permission prompt and notification channels, hiding
 notification text on the lock screen (that's Phosh's own setting), Android's
-app shortcuts menu (the desktop file's actions take their place), and the Android Keystore/StrongBox
-(secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
+app shortcuts menu (the desktop file's actions take their place), and the Android Keystore (secrets and keys live in the keyring instead). On Android the ntfy app receives pushes; here WrtCtrl
 subscribes to your ntfy server itself. **Colour from wallpaper**: Phosh offers apps no wallpaper colours
 (Material You), so WrtCtrl works its tones out from the accent colour chosen in the phone's settings
 (libadwaita's system accent) the same way Android does from its own colour.
