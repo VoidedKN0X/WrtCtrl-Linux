@@ -73,7 +73,7 @@ Everything WrtCtrl for Android does, on a Linux phone:
   wrong PINs that survives restarts, "lock again" timing, **Confirm changes** before anything changes
   a router, **Background checks while locked**, and "Forgot PIN?",
   which asks for the phone's own password and erases everything WrtCtrl keeps here, the lock last.
-- **Ctrl Tonal look**, as in WrtCtrl 1.14 for Android: every screen built from deep tones of one colour
+- **Ctrl Tonal look**, as in WrtCtrl for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with icons in small tiles, the WAN download speed in a glowing ring on Overview, and the
   floating pill tab bar (see-through in the bar tone over a blur of what scrolls under it; the selected tab on a soft accent block with its
