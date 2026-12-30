@@ -26,7 +26,7 @@ A router with a very long name no longer makes the main pages wider than the scr
 
 ## v1.0.26 (2026-12-29)
 
-Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search in Clients and in the log keeps its field and the cursor in sight; the tab bar and the log's filters step aside meanwhile. A long note about a device follows the line you type. With large text, notices, the log and the search are shown whole.
+**Better:** Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search in Clients and in the log keeps its field and the cursor in sight; the tab bar and the log's filters step aside meanwhile. A long note about a device follows the line you type. With large text, notices, the log and the search are shown whole.
 
 The overview no longer keeps every old chart in memory while it is open.
 
@@ -34,7 +34,7 @@ Found by testing on a PC with the phone's system, and checked there with a made-
 
 ## v1.0.25 (2026-12-28)
 
-The PIN of the app lock and your routers' saved sign-ins are kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, WrtCtrl says so and your old PIN keeps working. Your PIN and sign-ins also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in WrtCtrl.
+**Better:** The PIN of the app lock and your routers' saved sign-ins are kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, WrtCtrl says so and your old PIN keeps working. Your PIN and sign-ins also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in WrtCtrl.
 
 With large text, the answers of a question, long lines and "Undo now" are shown whole, and so is an empty page when you hold the phone sideways. A device's long note keeps its last lines after you turn the phone.
 
@@ -54,7 +54,7 @@ Tried with a stand-in router, never with a real one: on a PC with the phone's sy
 
 ## v1.0.23 (2026-12-27)
 
-- When the router refuses your sign-in, WrtCtrl tells you once and stops sending it, also in the background. It tries again after "Retry", a new sign-in or when you open the app again. A page of a Wi-Fi network or a proxy in between doesn't count as a refusal: then it just goes on trying.
+**Better:** - When the router refuses your sign-in, WrtCtrl tells you once and stops sending it, also in the background. It tries again after "Retry", a new sign-in or when you open the app again. A page of a Wi-Fi network or a proxy in between doesn't count as a refusal: then it just goes on trying.
 - A setting that can't be saved, for example because the storage is full, is said instead of being lost without a word.
 - Pages and buttons no longer run off the screen with very large text in German and French, and longer descriptions aren't cut off after a few lines.
 - Short dates are in the language of the phone.
@@ -126,11 +126,11 @@ The History icon shows a chart line instead of two wedges.
 
 ## v1.0.12 (2026-12-22)
 
-History on the System tab: graphs of the processor, load, memory, interfaces, temperature, connections and ping over the last hour to year, from what luci-app-statistics recorded on the router. Firewall traffic rules can be added, changed and deleted, applied with rollback. For the graphs the router's access file needs the new rrdtool lines from the README.
+**New:** History on the System tab: graphs of the processor, load, memory, interfaces, temperature, connections and ping over the last hour to year, from what luci-app-statistics recorded on the router. Firewall traffic rules can be added, changed and deleted, applied with rollback. For the graphs the router's access file needs the new rrdtool lines from the README.
 
 ## v1.0.11 (2026-12-22)
 
-A QR code for every Wi-Fi network that is on: a visitor points their phone's camera at it to join (made on your phone, shown only when you ask). The Overview's ring now costs far less battery when traffic jumps up and down, and moves to a new value in half a second.
+**New:** A QR code for every Wi-Fi network that is on: a visitor points their phone's camera at it to join (made on your phone, shown only when you ask). The Overview's ring now costs far less battery when traffic jumps up and down, and moves to a new value in half a second.
 
 ## v1.0.10 (2026-12-22)
 

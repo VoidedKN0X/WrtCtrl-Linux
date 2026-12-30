@@ -107,7 +107,7 @@ tar xzf WrtCtrl-Linux-*-aarch64-alpine.tar.gz && cd WrtCtrl-Linux-*-aarch64-alpi
 sh install.sh
 ```
 
-Open WrtCtrl and enter your router's address, like `192.168.1.1` (without a scheme WrtCtrl uses
+Open WrtCtrl and enter your router's address, like `192.168.0.1` (without a scheme WrtCtrl uses
 plain HTTP on port 80, how OpenWrt serves LuCI; it asks before the first unencrypted connection) or
 `https://router.lan`. Sign in with the rpcd login (see below). With HTTPS and the router's
 self-signed certificate, compare the fingerprint WrtCtrl shows with
