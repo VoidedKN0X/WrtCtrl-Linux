@@ -323,6 +323,13 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(win: &Window, title: &str, ico
     r
 }
 
+/// The field's name for a screen reader, when it stands above the field and not in it.
+pub fn named_by(entry: &adw::EntryRow, name: &gtk::Label) {
+    if let Some(t) = entry.delegate().and_downcast::<gtk::Text>() {
+        t.update_relation(&[gtk::accessible::Relation::LabelledBy(&[name.upcast_ref()])]);
+    }
+}
+
 /// A text entry row.
 pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
     adw::EntryRow::builder().title(title).text(text).build()
