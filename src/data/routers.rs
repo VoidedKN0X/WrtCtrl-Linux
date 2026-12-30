@@ -454,16 +454,22 @@ pub fn remove(id: &str) -> anyhow::Result<()> {
 /// Stores every router's secrets again, sealed with the app lock or not, as [seal_policy] says. Only
 /// while unlocked (or nothing is sealed), so every secret can be read first.
 pub fn reseal_all() -> anyhow::Result<()> {
-    reseal(seal_policy())
+    reseal(seal_policy)
 }
 
 /// Like [reseal_all] but never sealing (turning the lock off).
 pub fn unseal_all() -> anyhow::Result<()> {
-    reseal(false)
+    reseal(|| false)
 }
 
-fn reseal(seal: bool) -> anyhow::Result<()> {
+/// `seal`: asked once it is this one's turn, so the last change of the settings counts.
+fn reseal(seal: fn() -> bool) -> anyhow::Result<()> {
+    // Asked before the file's turn is taken: nobody else waits for the keyring's question then.
+    if !read_file().secrets.is_empty() && keys::get(keys::CREDENTIALS, false) == Err(KeyErr::Keyring) {
+        return Err(crate::ui::util::Message(t("Couldn't open the keyring to keep your router logins safe.").into()).into());
+    }
     let _g = FILE_LOCK.lock();
+    let seal = seal();
     let mut f = read_file();
     if lock::enabled() && !lock::is_open() && has_sealed(&f) {
         return Err(Locked.into());

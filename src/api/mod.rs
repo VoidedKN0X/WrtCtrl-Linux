@@ -411,6 +411,10 @@ impl Ubus {
     }
 
     pub fn secrets(&self) -> Result<Secrets, RouterError> {
+        crate::rt::aside(|| self.read_secrets())
+    }
+
+    fn read_secrets(&self) -> Result<Secrets, RouterError> {
         let mut g = self.0.secrets.lock().unwrap_or_else(|e| e.into_inner());
         if g.is_none() {
             *g = Some(routers::secrets(&self.0.router.id).map_err(|e| if matches!(e, crate::data::keys::KeyErr::Keyring) { RouterError::Keyring } else { RouterError::LoginGone })?);

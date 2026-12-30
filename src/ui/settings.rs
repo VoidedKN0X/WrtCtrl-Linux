@@ -6,6 +6,7 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::{gio, glib};
 
 use crate::data::backup::{self, BackupError};
 use crate::data::{fprint, lock, prefs, routers, session};
@@ -163,9 +164,13 @@ fn content(win: &Window) -> gtk::Box {
         g.add(&widgets::switch_row(t("Background checks while locked"), Some(t("Notifications keep working while WrtCtrl is locked; your router logins are then only encrypted with the keyring")), Some("preferences-system-notifications-symbolic"), s.background_checks, move |on| {
             prefs::update(|p| p.background_checks = on);
             // Only while unlocked, so every login can be encrypted again.
-            if let Err(e) = routers::reseal_all() {
-                w.toast(&crate::ui::util::humanize(&e));
-            }
+            // (Not here on the window's thread: with a shut keyring it would stand still for up to 15 s.)
+            let w = w.clone();
+            glib::spawn_future_local(async move {
+                if let Ok(Err(e)) = gio::spawn_blocking(routers::reseal_all).await {
+                    w.toast(&crate::ui::util::humanize(&e));
+                }
+            });
         }));
     }
     // Kept (and exported) as on Android; Phosh offers no way for an app to hide its window from

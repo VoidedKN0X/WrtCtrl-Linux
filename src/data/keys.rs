@@ -10,7 +10,8 @@
 //! odd answer, the caller gets [KeyErr::Keyring] and must neither make a key nor delete anything.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::time::{Duration, Instant};
 
 use aes_gcm::aead::{Aead, KeyInit};
 use base64::Engine;
@@ -51,9 +52,22 @@ fn label(kind: &str) -> String {
     format!("WrtCtrl {kind}")
 }
 
+/// When a request has to give up. Every step of one has its own limit in guard.rs (15 s for an answer, two minutes
+/// for the question about the keyring's password, so there is time to type it), and other threads need no more than
+/// that (None). The window's own thread stands still meanwhile: never longer than 15 s.
+fn limit() -> Option<Instant> {
+    (std::thread::current().name() == Some("main")).then(|| Instant::now() + Duration::from_secs(15))
+}
+
 /// Runs `fut` on a private current-thread runtime. Never on the shared runtime: its workers may all
-/// be waiting for the keyring (background checks), which would deadlock.
-fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send + 'static) -> T {
+/// be waiting for the keyring (background checks), which would deadlock. None: not in time.
+fn block<T: Send + 'static>(until: Option<Instant>, fut: impl std::future::Future<Output = T> + Send + 'static) -> Option<T> {
+    let fut = async move {
+        match until {
+            Some(t) => tokio::time::timeout(t.saturating_duration_since(Instant::now()), fut).await.ok(),
+            None => Some(fut.await),
+        }
+    };
     let run = move || tokio::runtime::Builder::new_current_thread().enable_all().build().expect("keyring runtime").block_on(fut);
     if tokio::runtime::Handle::try_current().is_ok() {
         // Inside a runtime a thread can't block on another one: use a thread of its own.
@@ -63,17 +77,33 @@ fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send + '
     }
 }
 
+/// The turn for a lookup. Another one may have it as long as the keyring's question is up. None: not in time.
+fn turn(until: Option<Instant>) -> Option<MutexGuard<'static, ()>> {
+    let Some(t) = until else { return Some(GETTING.lock().unwrap_or_else(|e| e.into_inner())) };
+    loop {
+        match GETTING.try_lock() {
+            Ok(g) => return Some(g),
+            Err(TryLockError::Poisoned(e)) => return Some(e.into_inner()),
+            Err(TryLockError::WouldBlock) if Instant::now() >= t => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+}
+
+fn cached(kind: &str) -> Option<[u8; 32]> {
+    CACHE.lock().ok()?.as_ref()?.get(kind).copied()
+}
+
 enum Found {
     Key([u8; 32]),
     None,
     Error,
 }
 
-/// One request to the keyring, through the one keyring function the app has (guard.rs). None: no
-/// answer within 15 s (no Secret Service, an unlock prompt nobody answers) or a refusal, so nothing
-/// waits on it for ever.
+/// One request to the keyring, through the one keyring function the app has (guard.rs). None: the
+/// keyring didn't answer or refused.
 async fn ask(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
-    tokio::time::timeout(std::time::Duration::from_secs(15), keyring(crate::app_id(), kind, what)).await.ok()?.ok()
+    keyring(crate::app_id(), kind, what).await.ok()
 }
 
 async fn fetch(kind: &'static str) -> Found {
@@ -105,12 +135,17 @@ pub fn get(kind: &'static str, create: bool) -> Result<[u8; 32], KeyErr> {
     if crate::test_env_os("WRTCTRL_NO_KEYRING").is_some() {
         return Err(KeyErr::Keyring);
     }
-    let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(k) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|m| m.get(kind).copied())) {
+    if let Some(k) = cached(kind) {
+        return Ok(k);
+    }
+    let until = limit();
+    let _one_at_a_time = turn(until).ok_or(KeyErr::Keyring)?;
+    // (Found by the one before, perhaps.)
+    if let Some(k) = cached(kind) {
         return Ok(k);
     }
     crate::debug(&format!("keys: asking the keyring for {kind}"));
-    let key = match block(fetch(kind)) {
+    let key = match block(until, fetch(kind)).unwrap_or(Found::Error) {
         Found::Key(k) => k,
         Found::Error => return Err(KeyErr::Keyring),
         Found::None if !create => return Err(KeyErr::None),
@@ -118,11 +153,11 @@ pub fn get(kind: &'static str, create: bool) -> Result<[u8; 32], KeyErr> {
             let mut k = [0u8; 32];
             rand::thread_rng().fill_bytes(&mut k);
             // Only used once it's safely in the keyring and reads back the same.
-            if !block(store(kind, k)) {
+            if block(until, store(kind, k)) != Some(true) {
                 return Err(KeyErr::Keyring);
             }
-            match block(fetch(kind)) {
-                Found::Key(x) if x == k => k,
+            match block(until, fetch(kind)) {
+                Some(Found::Key(x)) if x == k => k,
                 _ => return Err(KeyErr::Keyring),
             }
         }
@@ -147,9 +182,13 @@ pub fn delete(kind: &'static str) {
     if crate::test_env_os("WRTCTRL_NO_KEYRING").is_some() {
         return;
     }
-    let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
+    let until = limit();
+    let one_at_a_time = turn(until);
     forget_cached(kind);
-    block(async move {
+    if one_at_a_time.is_none() {
+        return;
+    }
+    block(until, async move {
         ask(kind, Secret::Delete).await;
     });
 }
@@ -224,5 +263,29 @@ mod tests {
         assert_eq!(decrypt_secret("AAAA"), Err(KeyErr::Keyring));
         assert_eq!(decrypt_secret(""), Ok(String::new()));
         unsafe { std::env::remove_var("WRTCTRL_NO_KEYRING") };
+    }
+
+    #[test]
+    fn the_window_waits_for_its_turn_only_so_long() {
+        let held = GETTING.lock().unwrap_or_else(|e| e.into_inner());
+        let t = Instant::now();
+        assert!(turn(Some(t + Duration::from_millis(200))).is_none());
+        assert!(t.elapsed() < Duration::from_secs(2));
+        drop(held);
+        assert!(turn(Some(Instant::now() + Duration::from_secs(5))).is_some());
+        assert!(turn(None).is_some());
+    }
+
+    #[test]
+    fn no_answer_in_time_is_none() {
+        let t = Instant::now();
+        let r: Option<u8> = block(Some(t + Duration::from_millis(200)), async {
+            std::future::pending::<()>().await;
+            1
+        });
+        assert_eq!(r, None);
+        assert!(t.elapsed() < Duration::from_secs(2));
+        // Without a limit it's waited for.
+        assert_eq!(block(None, async { tokio::time::sleep(Duration::from_millis(300)).await; 1u8 }), Some(1));
     }
 }

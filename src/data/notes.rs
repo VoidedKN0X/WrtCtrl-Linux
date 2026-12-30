@@ -96,8 +96,17 @@ pub fn shut(router_id: &str) -> Option<Shut> {
 }
 
 /// The notes of `router_id` as JSON text ("{}" when there are none), or why they can't be opened.
-fn read(router_id: &str) -> Result<String, Shut> {
-    read_file(&file(router_id), || keys::get(keys::DATA, false))
+fn read(router_id: &str, key: Key) -> Result<String, Shut> {
+    read_file(&file(router_id), || key.unwrap_or_else(|| keys::get(keys::DATA, false)))
+}
+
+/// What the keyring says about the key; None: not asked, as the notes aren't encrypted (yet).
+type Key = Option<Result<[u8; 32], keys::KeyErr>>;
+
+/// The key to the notes of `router_id`, asked for before [STORE] is held: the window may need that while the keyring's
+/// question is up.
+fn key_of(router_id: &str) -> Key {
+    std::fs::read(file(router_id)).is_ok_and(|b| sealed::is_sealed(&b)).then(|| keys::get(keys::DATA, false))
 }
 
 fn read_file(p: &Path, key: impl FnOnce() -> Result<[u8; 32], keys::KeyErr>) -> Result<String, Shut> {
@@ -117,64 +126,73 @@ pub fn sealing(seal: impl FnOnce(&std::path::Path) -> bool) -> bool {
     seal(&dir())
 }
 
-fn write(router_id: &str, json: &str) -> bool {
-    let p = file(router_id);
-    let existing = std::fs::read(&p).ok();
-    if existing.is_some() && read(router_id).is_err() {
+enum Saved {
+    Sealed,
+    /// No keyring right now: an ordinary file, sealed as soon as there is one.
+    Plain,
+    Not,
+}
+
+fn write(p: &Path, json: &str, key: Result<[u8; 32], keys::KeyErr>) -> Saved {
+    let existing = std::fs::read(p).ok();
+    if existing.is_some() && read_file(p, || key).is_err() {
         // Only a file that can be opened may be replaced.
-        return false;
+        return Saved::Not;
     }
-    match keys::get(keys::DATA, true) {
-        Ok(k) => sealed::write_sealed_checked(&k, &p, json.as_bytes()),
-        Err(_) => {
-            // No keyring right now: an ordinary file, never over a sealed one.
-            if existing.as_deref().is_some_and(sealed::is_sealed) {
-                return false;
-            }
-            super::later::later(sealed::seal_existing);
-            sealed::write_atomic(&p, json.as_bytes()).is_ok()
-        }
-    }
+    let (ok, how) = match key {
+        Ok(k) => (sealed::write_sealed_checked(&k, p, json.as_bytes()), Saved::Sealed),
+        // Never an ordinary file over a sealed one.
+        Err(_) if existing.as_deref().is_some_and(sealed::is_sealed) => return Saved::Not,
+        Err(_) => (sealed::write_atomic(p, json.as_bytes()).is_ok(), Saved::Plain),
+    };
+    if ok { how } else { Saved::Not }
 }
 
 /// What can't be read costs only itself, and a copy of the file is kept (intact.rs). None: that copy couldn't
 /// be made, so nothing may be written over the file.
-fn parse(router_id: &str, text: &str) -> Option<BTreeMap<String, ClientNote>> {
-    let (map, state) = intact::parse(&file(router_id), text.as_bytes());
+fn parse(p: &Path, text: &str) -> Option<BTreeMap<String, ClientNote>> {
+    let (map, state) = intact::parse(p, text.as_bytes());
     (state != intact::State::Untouchable).then_some(map)
 }
 
-/// Every nickname and note of `router_id`'s devices, by MAC address. Empty when they can't be opened
-/// (see [shut]).
-pub fn all(router_id: &str) -> BTreeMap<String, ClientNote> {
-    let _g = STORE.lock();
-    let text = read(router_id);
-    mark(router_id, text.as_ref().err().copied());
-    text.ok().and_then(|t| parse(router_id, &t)).unwrap_or_default()
-}
-
-/// Saves the nickname and note of `mac`. False when nothing was saved: the saved notes can't be
-/// opened (they are never overwritten), or writing failed.
-pub fn set(router_id: &str, mac: &str, note: ClientNote) -> bool {
-    let _g = STORE.lock();
-    let text = match read(router_id) {
-        Ok(text) => text,
-        Err(why) => {
-            mark(router_id, Some(why));
-            return false;
-        }
-    };
-    mark(router_id, None);
-    let Some(mut map) = parse(router_id, &text) else { return false };
+/// One note into the file [p]. Err: the notes there can't be opened.
+fn put(p: &Path, mac: &str, note: ClientNote, key: Result<[u8; 32], keys::KeyErr>) -> Result<Saved, Shut> {
+    let text = read_file(p, || key)?;
+    let Some(mut map) = parse(p, &text) else { return Ok(Saved::Not) };
     if note.nickname.trim().is_empty() && note.note.trim().is_empty() {
         map.remove(mac);
     } else {
         map.insert(mac.to_string(), note);
     }
-    match serde_json::to_string(&map) {
-        Ok(j) => write(router_id, &j),
-        Err(_) => false,
+    Ok(serde_json::to_string(&map).map_or(Saved::Not, |j| write(p, &j, key)))
+}
+
+/// Every nickname and note of `router_id`'s devices, by MAC address. Empty when they can't be opened
+/// (see [shut]).
+pub fn all(router_id: &str) -> BTreeMap<String, ClientNote> {
+    let key = key_of(router_id);
+    let _g = STORE.lock();
+    let text = read(router_id, key);
+    mark(router_id, text.as_ref().err().copied());
+    text.ok().and_then(|t| parse(&file(router_id), &t)).unwrap_or_default()
+}
+
+/// Saves the nickname and note of `mac`. False when nothing was saved: the saved notes can't be
+/// opened (they are never overwritten), or writing failed.
+pub fn set(router_id: &str, mac: &str, note: ClientNote) -> bool {
+    // (Made when there is none yet, but never for notes that another key opens.)
+    let key = key_of(router_id).unwrap_or_else(|| keys::get(keys::DATA, true));
+    let _g = STORE.lock();
+    // Removed while the keyring was asked: nothing is left behind for it. (remove() takes it off the list first.)
+    if !super::routers::current().iter().any(|r| r.id == router_id) {
+        return false;
     }
+    let saved = put(&file(router_id), mac, note, key);
+    mark(router_id, saved.as_ref().err().copied());
+    if let Ok(Saved::Plain) = saved {
+        super::later::later(sealed::seal_existing);
+    }
+    matches!(saved, Ok(Saved::Sealed | Saved::Plain))
 }
 
 /// "Try again": asks the keyring for the key again (it may show its password question once more) and looks whether
@@ -182,15 +200,17 @@ pub fn set(router_id: &str, mac: &str, note: ClientNote) -> bool {
 pub fn retry(router_id: &str) {
     super::guard::ask_again();
     keys::forget_cached(keys::DATA);
+    let key = key_of(router_id);
     let _g = STORE.lock();
-    mark(router_id, read(router_id).err());
+    mark(router_id, read(router_id, key).err());
 }
 
 /// "Start empty": sets notes that can't be opened aside (renamed, not deleted), so new ones can be
 /// saved. Does nothing when they can be opened after all. False: they couldn't be set aside.
 pub fn start_empty(router_id: &str) -> bool {
+    let key = key_of(router_id);
     let _g = STORE.lock();
-    let why = match read(router_id) {
+    let why = match read(router_id, key) {
         Ok(_) => {
             mark(router_id, None);
             return true;
@@ -252,6 +272,29 @@ mod tests {
         let mut left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
         left.sort();
         assert_eq!(left, ["one.jsonb", "someone.json"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn notes_that_cannot_be_opened_stay_as_they_are() {
+        let d = std::env::temp_dir().join(format!("wrtctrl-notes-put-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (p, k) = (d.join("r.json"), [7u8; 32]);
+        let note = || ClientNote { nickname: "Attic".into(), ..Default::default() };
+        // No keyring: an ordinary file, and another note goes in as well.
+        assert!(matches!(put(&p, "aa", note(), Err(keys::KeyErr::Keyring)), Ok(Saved::Plain)));
+        assert!(matches!(put(&p, "bb", note(), Err(keys::KeyErr::Keyring)), Ok(Saved::Plain)));
+        assert!(!sealed::is_sealed(&std::fs::read(&p).unwrap()));
+        // With the key it's sealed, and holds all three.
+        assert!(matches!(put(&p, "cc", note(), Ok(k)), Ok(Saved::Sealed)));
+        let before = std::fs::read(&p).unwrap();
+        assert!(sealed::is_sealed(&before));
+        assert_eq!(parse(&p, &read_file(&p, || Ok(k)).unwrap()).unwrap().len(), 3);
+        // The key is missing, the keyring is silent, the key is another one: nothing is saved over it.
+        for (key, why) in [(Err(keys::KeyErr::None), Shut::Unreadable), (Err(keys::KeyErr::Keyring), Shut::Silent), (Ok([8; 32]), Shut::Unreadable)] {
+            assert_eq!(put(&p, "dd", note(), key).err(), Some(why));
+            assert!(std::fs::read(&p).unwrap() == before);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 }

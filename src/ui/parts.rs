@@ -32,7 +32,11 @@ pub fn typed_confirm(win: &Window, title: &str, body: &str, expected: &str, conf
         }
         b.append(c);
     }
-    let entry = adw::EntryRow::builder().title(f("Type {a0} to confirm", &[("a0", &expected)])).build();
+    // (Above the field: its own title ends in "…" with large text, just where what to type stands.)
+    let what = f("Type {a0} to confirm", &[("a0", &expected)]);
+    b.append(&crate::ui::widgets::text(&what, &[]));
+    let entry = adw::EntryRow::new();
+    entry.upcast_ref::<gtk::Widget>().update_property(&[gtk::accessible::Property::Label(&what)]);
     if expected.chars().all(|c| c.is_ascii_digit()) {
         entry.set_input_purpose(gtk::InputPurpose::Digits);
     }

@@ -234,7 +234,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     {
         let head = head.clone();
         feed.on_result(move |ok| {
-            ONLINE.with(|o| o.set(ok));
+            ONLINE.with(|o| o.set(Some(ok)));
             fill_header(&head);
         });
     }
@@ -295,7 +295,8 @@ fn clear(b: &gtk::Box) {
 
 thread_local! {
     static UPTIME: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
-    static ONLINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// None: no answer and no error yet (as long as the keyring's question is up).
+    static ONLINE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// "ROUTER · ONLINE", the hostname, and "openwrt 24.10.2 · up 3d 4h".
@@ -304,15 +305,17 @@ fn fill_header(head: &gtk::Box) {
     clear(head);
     let router = session::active();
     let access = session::access();
-    let online = ONLINE.with(|o| o.get()) && access.error.is_none();
+    let known = ONLINE.with(|o| o.get());
+    let online = known == Some(true) && access.error.is_none();
+    let asked = known.is_none() && access.error.is_none();
     let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
     b.set_margin_start(20);
     b.set_margin_end(20);
     b.set_margin_top(8);
     b.set_margin_bottom(8);
-    let state = if online { t("Online") } else { t("Offline") };
+    let state = if online { t("Online") } else if asked { t("Connecting…") } else { t("Offline") };
     let label = widgets::label(&f("Router · {a0}", &[("a0", &state)]));
-    if !online {
+    if !online && !asked {
         label.add_css_class("error-text");
     }
     b.append(&label);

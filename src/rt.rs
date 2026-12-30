@@ -25,6 +25,15 @@ pub fn rt() -> &'static Runtime {
     })
 }
 
+/// Runs `f`, which may wait for the keyring as long as its password question is up. On one of the few workers here the
+/// other work goes on meanwhile, on another thread.
+pub fn aside<T>(f: impl FnOnce() -> T) -> T {
+    match tokio::runtime::Handle::try_current() {
+        Ok(h) if h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => tokio::task::block_in_place(f),
+        _ => f(),
+    }
+}
+
 /// Runs `fut` on Tokio and returns its output to whoever awaits this (usually the GTK main loop).
 pub async fn run<F, T>(fut: F) -> T
 where
