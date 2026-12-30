@@ -283,6 +283,12 @@ impl Pad {
                 }
                 return glib::Propagation::Stop;
             }
+            use gtk::gdk::Key;
+            if matches!(k, Key::Tab | Key::ISO_Left_Tab | Key::Up | Key::Down | Key::Left | Key::Right) {
+                if let Some(v) = me.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+                    v.set_scroll_to_focus(true);
+                }
+            }
             glib::Propagation::Proceed
         });
         self.root.add_controller(key);
@@ -296,6 +302,16 @@ impl Pad {
         });
         keep_keys(&self.root);
     }
+}
+
+/// Turned on its side while locked the page went to its end: it had followed the focus, which is on the whole page. The dots
+/// and "Wrong PIN" were out of sight. (The first Tab or arrow key makes it follow again: "Forgot PIN?" is at the end.)
+fn scrolled(root: &gtk::Box) -> gtk::ScrolledWindow {
+    let s = gtk::ScrolledWindow::builder().child(root).hscrollbar_policy(gtk::PolicyType::Never).build();
+    if let Some(v) = s.child().and_downcast::<gtk::Viewport>() {
+        v.set_scroll_to_focus(false);
+    }
+    s
 }
 
 /// A hardware keyboard goes on typing here when nothing has the focus any more: a button that can't be pressed for a while
@@ -554,7 +570,7 @@ pub fn lock_screen(win: &Window) {
         forgot.connect_clicked(move |_| forgot_pin(&win, &p));
     }
     watch_lockout(&p, normal.clone());
-    crate::ui::cover::show(win.widget(), &gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build());
+    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
     p.root.grab_focus();
 }
 
@@ -701,7 +717,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
     // A back button without a title (the pad shows it): Phosh has no back gesture of its own to leave this page.
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&crate::ui::widgets::back_bar("", "go-previous-symbolic", t("Back"), None));
-    tv.set_content(Some(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()));
+    tv.set_content(Some(&scrolled(&p.root)));
     let page = adw::NavigationPage::builder().title(title).child(&tv).build();
     let weak = page.downgrade();
     let done = Rc::new(done);
@@ -920,7 +936,11 @@ async fn confirm_prompt(win: &Window) -> bool {
         .title(t("Confirm the change"))
         .content_width(420)
         .content_height(760)
-        .child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).build())
+        .child(&{
+            let s = scrolled(&p.root);
+            s.set_propagate_natural_height(true);
+            s
+        })
         .build();
     let done = Rc::new(Cell::new(false));
     let finish: Rc<dyn Fn(bool)> = {

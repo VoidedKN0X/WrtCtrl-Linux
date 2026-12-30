@@ -573,7 +573,7 @@ where
                 output.append(&sc);
             }
             Err(e) => {
-                status.append(&gtk::Label::builder().label(crate::ui::util::router_error(&e)).xalign(0.0).wrap(true).css_classes(["error-text"]).build());
+                status.append(&gtk::Label::builder().label(crate::ui::util::router_error(&e)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["error-text"]).build());
             }
         }
         if let Some(f) = { let c = feed.borrow().clone(); c } {

@@ -113,7 +113,7 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
             row.append(&icon);
             let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
             texts.append(&gtk::Label::builder().label(t("Connection problem")).wrap(true).xalign(0.0).css_classes(["heading"]).build());
-            texts.append(&gtk::Label::builder().label(crate::ui::util::error_message(&error, &router.host())).wrap(true).xalign(0.0).build());
+            texts.append(&gtk::Label::builder().label(crate::ui::util::error_message(&error, &router.host())).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build());
             texts.set_hexpand(true);
             row.append(&texts);
             b.append(&row);

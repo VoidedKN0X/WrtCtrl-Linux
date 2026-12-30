@@ -395,7 +395,7 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
     let icon = gtk::Image::builder().icon_name("network-wireless-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Start).build();
     icon.set_size_request(72, 72);
     head.append(&icon);
-    head.append(&gtk::Label::builder().label(f("Connected to {a0}", &[("a0", &c.router.name)])).xalign(0.0).wrap(true).css_classes(["title-1"]).build());
+    head.append(&gtk::Label::builder().label(f("Connected to {a0}", &[("a0", &c.router.name)])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-1"]).build());
     let mut lines = vec![];
     if !c.router.model.is_empty() {
         lines.push(c.router.model.clone());

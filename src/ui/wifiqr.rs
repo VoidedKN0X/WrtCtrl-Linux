@@ -102,7 +102,7 @@ pub fn show(win: &Window, iface: &WifiIface, key: &str, hidden: bool) {
     pic.set_overflow(gtk::Overflow::Hidden);
     pic.update_property(&[gtk::accessible::Property::Label(&f("QR code to join {a0}", &[("a0", &iface.ssid)]))]);
     b.append(&pic);
-    b.append(&gtk::Label::builder().label(f("Point a phone’s camera at the code to join {a0}.", &[("a0", &iface.ssid)])).wrap(true).justify(gtk::Justification::Center).build());
+    b.append(&gtk::Label::builder().label(f("Point a phone’s camera at the code to join {a0}.", &[("a0", &iface.ssid)])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build());
     let open = payload(&iface.ssid, "", &iface.encryption, hidden).is_some();
     if !open {
         b.append(&gtk::Label::builder().label(t("The code holds the Wi-Fi password: only show it to people who may join.")).wrap(true).justify(gtk::Justification::Center).css_classes(["caption", "dim-label"]).build());

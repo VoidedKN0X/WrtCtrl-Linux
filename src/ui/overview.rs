@@ -328,7 +328,7 @@ fn fill_header(head: &gtk::Box) {
     }
     let line = parts.join(" · ");
     let line = if crate::i18n::language() == "de" { line } else { line.to_lowercase() };
-    b.append(&gtk::Label::builder().label(&line).xalign(0.0).wrap(true).natural_wrap_mode(gtk::NaturalWrapMode::None).css_classes(["mono", "muted"]).build());
+    b.append(&gtk::Label::builder().label(&line).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).css_classes(["mono", "muted"]).build());
     head.append(&b);
 }
 
@@ -621,7 +621,7 @@ fn stat_card(label: &str, value: &str, detail: Option<String>, fraction: Option<
     c.append(&v);
     c.append(&parts::usage_bar(fraction, warn.unwrap_or(101)));
     if let Some(d) = detail {
-        c.append(&gtk::Label::builder().label(&d).xalign(0.0).wrap(true).lines(2).css_classes(["mono", "muted", "caption"]).build());
+        c.append(&gtk::Label::builder().label(&d).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).css_classes(["mono", "muted", "caption"]).build());
     }
     c
 }
@@ -678,7 +678,7 @@ fn attention_card(win: &Window, items: &[Attention]) -> gtk::Box {
         let i = gtk::Image::from_icon_name(icon);
         i.add_css_class(if critical { "error-text" } else { "warning-text" });
         row.append(&i);
-        row.append(&gtk::Label::builder().label(&text).xalign(0.0).wrap(true).hexpand(true).build());
+        row.append(&gtk::Label::builder().label(&text).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).hexpand(true).build());
         match target {
             Some(tg) => {
                 let b = gtk::Button::builder().child(&row).css_classes(["flat"]).build();
@@ -748,7 +748,7 @@ fn wan_card(win: &Window, w: Option<&NetInterface>, w6: Option<&NetInterface>) -
         let i = gtk::Image::from_icon_name("dialog-error-symbolic");
         i.add_css_class("error-text");
         r.append(&i);
-        r.append(&gtk::Label::builder().label(w.errors.join(", ")).xalign(0.0).wrap(true).css_classes(["error-text", "caption"]).build());
+        r.append(&gtk::Label::builder().label(w.errors.join(", ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["error-text", "caption"]).build());
         c.append(&r);
     }
     clickable(win, &c, "interfaces").upcast()
@@ -775,7 +775,7 @@ fn radios_card(win: &Window, radios: &[WifiRadio]) -> gtk::Button {
             d.push(f("{a0} dBm", &[("a0", &r.txpower)]));
         }
         d.push(f("{a0} networks", &[("a0", &r.ifaces.iter().filter(|i| !i.disabled).count())]));
-        col.append(&gtk::Label::builder().label(d.join(" · ")).xalign(0.0).wrap(true).css_classes(["mono", "muted", "caption"]).build());
+        col.append(&gtk::Label::builder().label(d.join(" · ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["mono", "muted", "caption"]).build());
         row.append(&col);
         row.append(&gtk::Label::builder().label((if on { t("On") } else { t("Off") }).to_uppercase()).valign(gtk::Align::Center).css_classes(["status-text", if on { "accent-text" } else { "muted" }]).build());
         c.append(&row);
@@ -809,7 +809,7 @@ fn router_card(s: &Snapshot) -> gtk::Box {
     if let Some(i) = s.info.as_ref().filter(|i| i.swap_total > 0) {
         lines.push(f("swap {a0} / {a1}", &[("a0", &fmt::bytes(i.swap_total - i.swap_free)), ("a1", &fmt::bytes(i.swap_total))]));
     }
-    c.append(&gtk::Label::builder().label(lines.join("\n")).xalign(0.0).wrap(true).css_classes(["mono", "muted"]).selectable(true).build());
+    c.append(&gtk::Label::builder().label(lines.join("\n")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["mono", "muted"]).selectable(true).build());
     c
 }
 

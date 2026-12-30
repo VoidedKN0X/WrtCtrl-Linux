@@ -209,7 +209,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // WRTCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, for long runs.
     #[cfg(feature = "testhooks")]
     {
-        let steps = ["overview", "clients", "network", "system", "client/aa:bb:cc:dd:ee:01", "wifi", "dhcp", "forwards", "interfaces", "firewall", "hostnames", "diagnostics", "services", "packages", "logs", "you", "settings", "blocked", "ddns", "routers", "notifications"]
+        let steps = ["overview", "clients", "network", "system", "client/aa:bb:cc:dd:ee:01", "wifi", "dhcp", "forwards", "interfaces", "firewall", "hostnames", "diagnostics", "services", "packages", "logs", "you", "settings", "blocked", "ddns", "routers", "notifications", "tailscale", "wireguard", "mwan", "history", "add-router"]
             .into_iter()
             .map(|t| {
                 let w = win.clone();
