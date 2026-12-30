@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.32 (2026-12-30)
+
+"Forgot PIN?" now erases only once your phone's keyring is open. The keyring can ask for its password first, and that question can stay up for two minutes; before, your routers and settings were already deleted while it waited (found by reading). Close the question, leave it unanswered or answer the phone's own question with no, and nothing is touched: the page says the lock is still on. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.31 with a PIN, a wrong PIN refused, the right one opens, five locked starts in a row, and "Forgot PIN?" to its end. On a PC with the phone's system: every file compared before and after for each of those answers, and the pages in German and French on a window 360 px wide.
+
 ## v1.0.31 (2026-12-30)
 
 With large text, the grey hint in an empty field stays whole: its letters get smaller or its text is shorter; before, its end was cut off. An empty log or list of services says so, and so does a search that finds nothing; the device list no longer says No devices when the router gave no answer; and one radio is no longer 1 radios. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.30 with a PIN, PIN changed, after a restart the old one is refused and the new one opens, and a hint seen in an empty field. On a PC with the phone's system: every page in German and French at twice the text size, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
