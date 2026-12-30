@@ -698,7 +698,14 @@ pub fn open_logs(win: &Window) {
         )
     };
     // (Large text on a phone on its side: loading or an error with search and filters above it is higher than the screen.)
-    body.append(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(feed.widget()).build());
+    let above = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(feed.widget()).build();
+    body.append(&above);
+    // (With nothing in it, the scroll bar alone still kept it 46 px high: a gap above the log.)
+    let a = above.downgrade();
+    feed.on_result(move |ok| {
+        let Some(a) = a.upgrade() else { return };
+        a.set_vscrollbar_policy(if ok { gtk::PolicyType::Never } else { gtk::PolicyType::Automatic });
+    });
     body.append(&scroller);
     {
         let adj = scroller.vadjustment();

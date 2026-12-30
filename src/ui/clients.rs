@@ -494,7 +494,7 @@ fn client_info(c: &NetClient, this_phone: bool) -> gtk::Box {
         Link::Wired => t("Wired · online").into(),
         Link::Offline => t("Offline").into(),
     };
-    let l = widgets::label(&head);
+    let l = widgets::wide_label(&head);
     if c.online() {
         l.add_css_class("accent-text");
     }
@@ -972,7 +972,7 @@ fn nlbw_history(mac: &str) -> gtk::Widget {
                 PeriodLength::Month => t("Data use per month"),
                 PeriodLength::Other => t("Data use per period"),
             };
-            card.append(&widgets::label(title));
+            card.append(&widgets::wide_label(title));
             if periods.iter().all(|p| p.total() == 0) {
                 card.append(&widgets::text(t("nlbwmon hasn't counted any traffic for this device yet."), &["dim-label", "caption"]));
             } else {

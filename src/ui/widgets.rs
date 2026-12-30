@@ -43,6 +43,65 @@ pub fn page(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::NavigationPag
     (adw::NavigationPage::builder().title(if title.is_empty() { "WrtCtrl" } else { title }).child(&tv).build(), header)
 }
 
+/// The title of a top bar: up to three lines at large text, two else, then "…". A word that alone is wider than the room
+/// the buttons leave gets smaller letters first, and breaks only when they'd be too small. `bar`: what stands in the bar.
+pub fn title_fits(title: &gtk::Label, bar: &adw::HeaderBar) {
+    fn fit(l: &gtk::Label, room: i32) {
+        use gtk::pango::{AttrFloat, AttrList, EllipsizeMode, WrapMode};
+        l.set_attributes(None);
+        if room <= 0 {
+            return;
+        }
+        l.set_lines(if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) { 3 } else { 2 });
+        l.set_ellipsize(EllipsizeMode::None);
+        l.set_wrap_mode(WrapMode::Word);
+        let mut scale = 1.0;
+        for _ in 0..3 {
+            let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+            if word <= room {
+                break;
+            }
+            scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+            let small = AttrList::new();
+            small.insert(AttrFloat::new_scale(scale));
+            l.set_attributes(Some(&small));
+        }
+        l.set_wrap_mode(WrapMode::WordChar);
+        l.set_ellipsize(EllipsizeMode::End);
+    }
+    // (The bar's own padding, and the gaps between what stands in it.)
+    fn beside(l: &gtk::Label, bar: &adw::HeaderBar) -> i32 {
+        fn walk(w: &gtk::Widget, title: &gtk::Widget) -> i32 {
+            if w == title || !w.is_visible() {
+                return 0;
+            }
+            if w.is::<gtk::Button>() || w.is::<gtk::MenuButton>() {
+                return w.measure(gtk::Orientation::Horizontal, -1).1 + 7;
+            }
+            let (mut sum, mut c) = (0, w.first_child());
+            while let Some(x) = c {
+                sum += walk(&x, title);
+                c = x.next_sibling();
+            }
+            sum
+        }
+        walk(bar.upcast_ref(), l.upcast_ref()) + 40
+    }
+    let b = bar.downgrade();
+    let again = move |l: &gtk::Label, width: i32| {
+        if let Some(b) = b.upgrade().filter(|_| width > 0) {
+            fit(l, width - beside(l, &b));
+        }
+    };
+    let b2 = again.clone();
+    crate::ui::fit::when_sized(title, move |l, width| again(l, width));
+    title.connect_label_notify(move |l| {
+        if l.is_mapped() {
+            b2(l, l.root().map_or(0, |r| r.width()));
+        }
+    });
+}
+
 /// The top bar of a pushed screen (ScreenTopBar): the square back (or close) button, then the title.
 /// `on_back`: None goes back a page.
 pub fn back_bar(title: &str, icon: &str, tooltip: &str, on_back: Option<Box<dyn Fn()>>) -> adw::HeaderBar {
@@ -59,6 +118,7 @@ pub fn back_bar(title: &str, icon: &str, tooltip: &str, on_back: Option<Box<dyn 
     let tl = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).visible(!title.is_empty()).build();
     tl.set_widget_name("back-title");
     hb.pack_start(&super::title_slot::Slot::around(&tl));
+    title_fits(&tl, &hb);
     hb
 }
 
@@ -107,6 +167,15 @@ pub fn label(text: &str) -> gtk::Label {
     gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
 }
 
+/// The same where it has the whole width: it goes on in a second line in large text ("PRÜFUNGEN IM HINTERGRU…").
+pub fn wide_label(text: &str) -> gtk::Label {
+    let l = label(text);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+    l.set_wrap(true);
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    l
+}
+
 // ---------------------------------------------------------------- groups and rows
 
 /// A group of rows: optional label above, a rounded list, optional footer below.
@@ -120,7 +189,7 @@ pub struct Group {
 impl Group {
     pub fn new(title: Option<&str>) -> Self {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let title_l = label(title.unwrap_or(""));
+        let title_l = wide_label(title.unwrap_or(""));
         title_l.add_css_class("group-title");
         title_l.set_visible(title.is_some());
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
@@ -208,7 +277,10 @@ pub fn value_row(title: &str, value: &str) -> adw::ActionRow {
     let v = gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).selectable(true).css_classes(["dim-label"]).build();
     v.set_max_width_chars(28);
     // Short values stay on one line: a wrapping label would otherwise be squeezed to one character a line.
-    v.set_width_chars(value.chars().count().min(12) as i32);
+    let n = value.chars().count();
+    v.set_width_chars(n.min(12) as i32);
+    // (That width goes by an average character: "20" is wider, and still broke in two.)
+    v.set_wrap(n > 12);
     r.add_suffix(&v);
     r
 }
