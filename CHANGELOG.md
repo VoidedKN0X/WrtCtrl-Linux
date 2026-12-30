@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-30)
+
+A router with a very long name no longer makes the main pages wider than the screen, and at twice the text size a device's long name stays inside its page. The lock page stays at its top when the phone is turned on its side. With a real keyboard, Enter on the lock page gives your PIN instead of typing a digit once more. "Forgot PIN?" says what it waits for, and erases nothing when WrtCtrl was opened or locked again in the meantime.
+
 ## v1.0.27 (2026-12-29)
 
 **Fixed: a finger can move along the graphs in "History" to read the values.** Until now a drag to the right closed the page. A swipe that starts at the left edge of the screen still goes back. The output of "Ping and traceroute" and of package updates now scrolls when your finger is on the text; before, the page stood still and the text was marked instead. With a mouse you can still mark the output and copy it, and in very large text the page no longer jumps to the end when you click in it. Tested on a PC with the phone's system, a finger on its screen and a made-up router, in normal and in very large text. On a Fairphone 6, with a pointer: the update from 1.0.26 with a PIN, a graph, and a long ping output. Not tried: a real router, and a real finger on the phone.
