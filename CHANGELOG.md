@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.31 (2026-12-30)
+
+With large text, the grey hint in an empty field stays whole: its letters get smaller or its text is shorter; before, its end was cut off. An empty log or list of services says so, and so does a search that finds nothing; the device list no longer says No devices when the router gave no answer; and one radio is no longer 1 radios. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.30 with a PIN, PIN changed, after a restart the old one is refused and the new one opens, and a hint seen in an empty field. On a PC with the phone's system: every page in German and French at twice the text size, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
+
 ## v1.0.30 (2026-12-30)
 
 Turning the app lock off can no longer lose a login: when a router's session was renewed in just that moment, the login was still stored with the lock's key, which was then gone, and WrtCtrl said "Wrong username or password." until you signed in again. Seen on a PC with the phone's system in 1.0.29, with the turning off slowed down; with this version the login stays readable, and when the lock came on meanwhile and stays on, it is sealed again at the next unlock. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.29 with a PIN, PIN changed, after a restart the old one is refused and the new one opens, the lock turned off and the router still opens. On the PC also 100 starts with and without a PIN. Not tried: a real router, a real finger.
