@@ -395,6 +395,12 @@ pub fn locks() -> u32 {
     LOCKS.load(SeqCst)
 }
 
+/// The keyring is open, or its question was answered (it stays up for two minutes).
+pub async fn keyring_opens() -> bool {
+    guard::ask_again();
+    guard::keyring(crate::app_id(), "vault", guard::Secret::Get).await.is_ok()
+}
+
 /// Wipes the vault key from memory: the app is locked.
 pub fn close() {
     LOCKS.fetch_add(1, SeqCst);
