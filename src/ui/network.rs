@@ -13,7 +13,7 @@ use crate::api::extras::{dhcp_option_code, is_dhcp_option, is_hostname, is_ipv4,
 use crate::api::fresh::{self, leases, Forward};
 use crate::data::{oui, session};
 use crate::fmt;
-use crate::i18n::{f, t};
+use crate::i18n::{f, p, t};
 use crate::ui::apply;
 use crate::ui::parts::{self, Feed};
 use crate::ui::widgets::{self, Group, BOTTOM_CLEARANCE};
@@ -107,7 +107,7 @@ fn show_tab(win: &Window, b: &gtk::Box, d: TabData) {
     }
     let g = Group::new(None);
     let w = win.clone();
-    let wifi_sub = if d.radios.is_empty() { t("No Wi-Fi on this router").to_string() } else { f("{a0} radios · {a1} networks", &[("a0", &d.radios.len()), ("a1", &d.radios.iter().map(|r| r.ifaces.len()).sum::<usize>())]) };
+    let wifi_sub = if d.radios.is_empty() { t("No Wi-Fi on this router").to_string() } else { format!("{} · {}", p("{n} radio", "{n} radios", d.radios.len() as i64, &[]), p("{n} network", "{n} networks", d.radios.iter().map(|r| r.ifaces.len()).sum::<usize>() as i64, &[])) };
     g.add(&widgets::nav_row(t("Wi-Fi"), Some(&wifi_sub), Some("network-wireless-symbolic"), move || open_wifi(&w)));
     let rows: [(&str, &str, &str, fn(&Window)); 6] = [
         (t("DHCP"), t("Leases, static leases and pools"), "network-server-symbolic", open_dhcp),
@@ -319,6 +319,7 @@ fn wifi_edit(win: &Window, iface: &WifiIface, current_key: &str) {
     let open = iface.encryption.is_empty() || iface.encryption == "none" || iface.encryption.starts_with("owe");
     let ssid = widgets::entry_row(t("Network name (SSID)"), &iface.ssid);
     let key = adw::PasswordEntryRow::builder().title(t("Password")).text(current_key).build();
+    crate::ui::hint::fits(&key);
     let extra = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let warn = widgets::text(t("Every device on this network drops off and has to join again, maybe this phone too. If WrtCtrl can’t reach the router afterwards, the old settings come back after 30 seconds."), &["warning-text"]);
     extra.append(&warn);

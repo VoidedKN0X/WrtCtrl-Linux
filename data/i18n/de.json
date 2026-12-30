@@ -1,4 +1,12 @@
 {
+"No line matches.": "Keine Zeile passt dazu.",
+"The log is empty.": "Das Protokoll ist leer.",
+"No service matches your search.": "Kein Dienst passt zu deiner Suche.",
+"No services": "Keine Dienste",
+"{n} networks": "{n} Netzwerke",
+"{n} network": "{n} Netzwerk",
+"{n} radios": "{n} Funkmodule",
+"{n} radio": "{n} Funkmodul",
 "This sign-in can't be read any more. Sign in again.": "Diese Anmeldung kann nicht mehr gelesen werden. Melde dich neu an.",
 "This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.": "Der Schlüsselbund dieses Telefons antwortet nicht, deshalb kann die gespeicherte Anmeldung gerade nicht gelesen werden. Versuche es gleich noch einmal.",
 "This entry isn't on the router any more, or it was changed there. Nothing was changed now.": "Dieser Eintrag ist nicht mehr auf dem Router, oder er wurde dort geändert. Jetzt wurde nichts geändert.",

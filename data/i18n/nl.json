@@ -1,4 +1,12 @@
 {
+"No line matches.": "Geen regel past hierbij.",
+"The log is empty.": "Het logboek is leeg.",
+"No service matches your search.": "Geen dienst past bij je zoekopdracht.",
+"No services": "Geen diensten",
+"{n} networks": "{n} netwerken",
+"{n} network": "{n} netwerk",
+"{n} radios": "{n} radio’s",
+"{n} radio": "{n} radio",
 "This sign-in can't be read any more. Sign in again.": "Deze aanmelding kan niet meer worden gelezen. Meld je opnieuw aan.",
 "This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.": "De sleutelbos van deze telefoon antwoordt niet, dus de opgeslagen aanmelding kan nu niet worden gelezen. Probeer het zo opnieuw.",
 "This entry isn't on the router any more, or it was changed there. Nothing was changed now.": "Dit item staat niet meer op de router, of het is daar gewijzigd. Er is nu niets veranderd.",

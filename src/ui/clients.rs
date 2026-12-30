@@ -98,6 +98,7 @@ async fn load_list(client: crate::api::Ubus) -> Result<Vec<NetClient>, RouterErr
 pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let outer = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Name, IP, MAC or vendor")).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
+    crate::ui::hint::fits(&search);
     search.update_property(&[gtk::accessible::Property::Label(t("Name, IP, MAC or vendor"))]);
     outer.append(&search);
     let chips_holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -210,6 +211,10 @@ fn render_list(win: &Window, data: &Rc<RefCell<Option<Vec<NetClient>>>>, list_bo
         .cloned()
         .collect();
     sort_clients(&mut shown, SORT.with(|s| s.get()));
+    // (No answer at all: the card above says why. "No devices" would be wrong.)
+    if all.is_empty() && session::access().error.is_some() {
+        return;
+    }
     if shown.is_empty() {
         list_box.append(&widgets::empty("computer-symbolic", t("No devices"), Some(t("No devices match. Change the filter, or pull to refresh."))));
         return;

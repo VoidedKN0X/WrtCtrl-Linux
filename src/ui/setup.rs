@@ -163,6 +163,7 @@ fn form(win: &Window, existing: Option<Router>, first: bool) -> gtk::ScrolledWin
     let login = Group::new(None).with_footer(t("The rpcd login, the same as for LuCI. A dedicated login with only the permissions WrtCtrl needs is safer than root."));
     let user = widgets::entry_row(t("Username"), existing.as_ref().map(|r| r.username.as_str()).unwrap_or(""));
     let password = adw::PasswordEntryRow::builder().title(t("Password")).build();
+    crate::ui::hint::fits(&password);
     login.add(&user);
     login.add(&password);
     form_box.append(&login.root);

@@ -31,6 +31,7 @@ pub mod ring;
 #[cfg(feature = "testhooks")]
 pub mod soak;
 pub mod util;
+pub mod hint;
 pub mod widgets;
 pub mod wifiqr;
 pub mod window;

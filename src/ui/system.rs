@@ -298,12 +298,15 @@ const CRITICAL_SERVICES: [&str; 8] = ["network", "firewall", "uhttpd", "rpcd", "
 pub fn open_services(win: &Window) {
     let (page, _, body) = parts::screen(t("Services"));
     let search = gtk::SearchEntry::builder().placeholder_text(t("Find a service")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
+    crate::ui::hint::fits(&search);
     search.update_property(&[gtk::accessible::Property::Label(t("Find a service"))]);
     body.append(&search);
     let data: Rc<RefCell<Vec<Service>>> = Rc::new(RefCell::new(vec![]));
+    let asked = Rc::new(Cell::new(false));
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let render: Rc<dyn Fn()> = {
         let (win, data, list, search) = (win.clone(), data.clone(), list.clone(), search.clone());
+        let asked = asked.clone();
         Rc::new(move || {
             super::widgets::let_go(&list);
             while let Some(c) = list.first_child() {
@@ -313,6 +316,7 @@ pub fn open_services(win: &Window) {
             let can_act = session::writable() && session::acl().can_call("rc", "init");
             let g = Group::new(None);
             g.root.set_margin_top(4);
+            let mut any = false;
             for s in data.borrow().iter().filter(|s| q.is_empty() || s.name.to_lowercase().contains(&q)) {
                 let r = adw::ActionRow::builder().title(glib::markup_escape_text(&s.name)).build();
                 let state = format!("{} · {}", if s.running { t("Running") } else { t("Stopped") }, if s.enabled { t("Starts at boot") } else { t("Not at boot") });
@@ -328,14 +332,20 @@ pub fn open_services(win: &Window) {
                     r.add_suffix(&b);
                 }
                 g.add(&r);
+                any = true;
             }
-            list.append(&g.root);
+            if any {
+                list.append(&g.root);
+            } else if asked.get() {
+                list.append(&widgets::empty("network-server-symbolic", t("No services"), if q.is_empty() { None } else { Some(t("No service matches your search.")) }));
+            }
         })
     };
     let feed = {
         let (data, render) = (data.clone(), render.clone());
         Feed::new(10, |c| async move { c.services().await }, move |_, l| {
             data.replace(l);
+            asked.set(true);
             render();
         })
     };
@@ -608,10 +618,12 @@ impl LogFilter {
 pub fn open_logs(win: &Window) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search the log")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
+    crate::ui::hint::fits(&search);
     search.update_property(&[gtk::accessible::Property::Label(t("Search the log"))]);
     body.append(&search);
     let filter = Rc::new(Cell::new(LogFilter::All));
     let lines: Rc<RefCell<Vec<LogLine>>> = Rc::new(RefCell::new(vec![]));
+    let asked = Rc::new(Cell::new(false));
     // One text view for the whole log: hundreds of lines stay quick to show and to refresh.
     let view = gtk::TextView::builder().editable(false).cursor_visible(false).wrap_mode(gtk::WrapMode::WordChar).left_margin(18).right_margin(18).top_margin(6).bottom_margin(18).css_classes(["log", "log-view"]).build();
     let buffer = view.buffer();
@@ -634,6 +646,7 @@ pub fn open_logs(win: &Window) {
     let scroller = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&view).build();
     let render: Rc<dyn Fn()> = {
         let (lines, buffer, search, filter, scroller) = (lines.clone(), buffer.clone(), search.clone(), filter.clone(), scroller.clone());
+        let asked = asked.clone();
         Rc::new(move || {
             let adj = scroller.vadjustment();
             let at_bottom = adj.value() + adj.page_size() >= adj.upper() - 40.0;
@@ -652,6 +665,9 @@ pub fn open_logs(win: &Window) {
                     buffer.insert_with_tags_by_name(&mut end, &head, &["head"]);
                 }
                 buffer.insert(&mut end, &format!("{}\n\n", l.msg));
+            }
+            if asked.get() && buffer.char_count() == 0 {
+                buffer.insert(&mut end, if lines.borrow().is_empty() { t("The log is empty.") } else { t("No line matches.") });
             }
             if at_bottom {
                 let a = adj.clone();
@@ -690,7 +706,7 @@ pub fn open_logs(win: &Window) {
                 }
             },
             move |_, l| {
-                if *lines.borrow() != l {
+                if !asked.replace(true) || *lines.borrow() != l {
                     lines.replace(l);
                     render();
                 }

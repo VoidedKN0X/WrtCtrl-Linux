@@ -332,7 +332,9 @@ pub fn named_by(entry: &adw::EntryRow, name: &gtk::Label) {
 
 /// A text entry row.
 pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
-    adw::EntryRow::builder().title(title).text(text).build()
+    let r = adw::EntryRow::builder().title(title).text(text).build();
+    crate::ui::hint::fits(&r);
+    r
 }
 
 // ---------------------------------------------------------------- dialogs
