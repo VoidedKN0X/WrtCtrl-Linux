@@ -1,4 +1,6 @@
 {
+"This sign-in can't be read any more. Sign in again.": "Cette connexion ne peut plus être lue. Reconnectez-vous.",
+"This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.": "Le trousseau de ce téléphone ne répond pas : la connexion enregistrée ne peut pas être lue pour le moment. Réessayez dans un instant.",
 "This entry isn't on the router any more, or it was changed there. Nothing was changed now.": "Cette entrée n’est plus sur le routeur, ou elle y a été modifiée. Rien n’a été changé cette fois.",
 "The router didn't give these settings in a form WrtCtrl can read. Nothing was changed.": "Le routeur n’a pas donné ces réglages sous une forme que WrtCtrl peut lire. Rien n’a été changé.",
 "This device already has a static lease. Nothing was changed.": "Cet appareil a déjà un bail statique. Rien n’a été changé.",

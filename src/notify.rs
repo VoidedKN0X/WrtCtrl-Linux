@@ -124,15 +124,20 @@ pub fn set_update_count(router_id: &str, n: usize) {
 /// A check that got no answer it could use. A refused login is told at once, and once until one is taken again, also
 /// when the router couldn't be reached just before.
 fn missed(router: &Router, on: bool, prev: CheckState, e: &crate::api::RouterError, now: i64) -> CheckResult {
+    // The keyring didn't answer: that says nothing about the router.
+    if matches!(e, crate::api::RouterError::Keyring) {
+        return CheckResult { post: vec![], cancel: vec![], state: CheckState { last_check_at: now, last_result: "fail".into(), ..prev } };
+    }
     let failures = prev.failures + 1;
-    let refused = matches!(e, crate::api::RouterError::Unauthorized);
+    let gone = matches!(e, crate::api::RouterError::LoginGone);
+    let refused = gone || matches!(e, crate::api::RouterError::Unauthorized);
     // Two misses in a row, so a single dropped request doesn't wake anyone.
     let notify = on && !prev.refused_notified && (refused || (failures >= 2 && !prev.unreachable_notified));
     let mut post = vec![];
     if notify {
         let (key, name, host) = (format!("{}:unreachable", router.id), router.display_name(), router.host());
         post.push(if refused {
-            Alert { key, severity: Severity::Critical, title: f("{a0} refused the sign-in", &[("a0", &name)]), text: crate::ui::util::error_message(e, &host), open: "overview" }
+            Alert { key, severity: Severity::Critical, title: if gone { name } else { f("{a0} refused the sign-in", &[("a0", &name)]) }, text: crate::ui::util::error_message(e, &host), open: "overview" }
         } else {
             Alert { key, severity: Severity::Critical, title: f("{a0} is unreachable", &[("a0", &name)]), text: f("WrtCtrl couldn’t reach {a0} twice in a row.", &[("a0", &host)]), open: "overview" }
         });
@@ -696,5 +701,14 @@ mod tests {
         for e in [RouterError::Unauthorized, away(), RouterError::Unauthorized] {
             assert!(check(e).is_empty());
         }
+        // A silent keyring says nothing about the router; a login that is gone isn't an unreachable router.
+        let check = |e: RouterError, prev: CheckState| missed(&router, true, prev, &e, 1);
+        for _ in 0..3 {
+            let r = check(RouterError::Keyring, CheckState { failures: 1, ..Default::default() });
+            assert!(r.post.is_empty() && r.state.failures == 1);
+        }
+        let r = check(RouterError::LoginGone, CheckState::default());
+        assert_eq!(r.post.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Attic"]);
+        assert!(check(RouterError::LoginGone, r.state).post.is_empty());
     }
 }

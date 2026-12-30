@@ -117,7 +117,7 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
             texts.set_hexpand(true);
             row.append(&texts);
             b.append(&row);
-            let needs_setup = matches!(error, RouterError::PinMismatch | RouterError::Unauthorized | RouterError::UntrustedCertificate);
+            let needs_setup = matches!(error, RouterError::PinMismatch | RouterError::Unauthorized | RouterError::LoginGone | RouterError::UntrustedCertificate);
             let cert = matches!(error, RouterError::PinMismatch | RouterError::UntrustedCertificate);
             let label = if needs_setup { if cert { t("Check again") } else { t("Sign in again") } } else { t("Retry") };
             let btn = gtk::Button::builder().label(label).css_classes(["flat"]).halign(gtk::Align::End).build();

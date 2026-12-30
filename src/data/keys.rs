@@ -190,14 +190,14 @@ pub fn encrypt_secret(plain: &str) -> anyhow::Result<String> {
     Ok(b64(&seal(&key, plain.as_bytes())))
 }
 
-/// The saved secret. An error when it can't be decrypted now (keyring unavailable, or the key is gone
-/// or not the one it was encrypted with), so callers never mistake it for an empty secret.
+/// The saved secret. An error when it can't be decrypted ([KeyErr::Keyring]: the keyring doesn't answer now;
+/// [KeyErr::None]: the key is gone, or not the one it was encrypted with), so callers never mistake it for an empty secret.
 pub fn decrypt_secret(enc: &str) -> Result<String, KeyErr> {
     if enc.is_empty() {
         return Ok(String::new());
     }
     let key = get(CREDENTIALS, false)?;
-    unb64(enc).and_then(|d| open(&key, &d)).and_then(|p| String::from_utf8(p).ok()).ok_or(KeyErr::Keyring)
+    unb64(enc).and_then(|d| open(&key, &d)).and_then(|p| String::from_utf8(p).ok()).ok_or(KeyErr::None)
 }
 
 #[cfg(test)]

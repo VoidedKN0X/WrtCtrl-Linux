@@ -27,7 +27,8 @@ pub fn error_message(e: &RouterError, host: &str) -> String {
         RouterError::Cancelled => t("Cancelled: the change wasn't confirmed with your fingerprint or app PIN.").into(),
         RouterError::CleartextBlocked(h) => f("Blocked an unencrypted (HTTP) connection to {a0}. WrtCtrl only uses HTTP for a router address you chose it for.", &[("a0", h)]),
         RouterError::Locked => t("WrtCtrl is locked. Unlock it and try again.").into(),
-        RouterError::Keyring => t("Couldn't open the keyring to keep your router logins safe.").into(),
+        RouterError::Keyring => t("This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.").into(),
+        RouterError::LoginGone => t("This sign-in can't be read any more. Sign in again.").into(),
     };
     // The router's own wording helps for ubus errors; network errors' detail is noise.
     match e {

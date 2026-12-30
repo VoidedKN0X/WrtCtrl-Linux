@@ -70,8 +70,10 @@ pub enum RouterError {
     NotAsExpected(fresh::Why),
     /// WrtCtrl is locked and the logins are sealed.
     Locked,
-    /// The keyring can't open the saved login right now.
+    /// The keyring doesn't answer, so the saved login can't be read right now.
     Keyring,
+    /// A login is saved, but the keyring has no key any more that opens it: only signing in again helps.
+    LoginGone,
     /// Any other ubus error status (not found, invalid argument, …) with its code.
     Ubus(i64, Option<String>),
     /// rpcd answered "Access denied" (-32002): the session ended, or the ACL doesn't allow it.
@@ -93,6 +95,7 @@ impl std::fmt::Display for RouterError {
             RouterError::NotAsExpected(w) => write!(f, "not as expected: {w:?}"),
             RouterError::Locked => f.write_str("locked"),
             RouterError::Keyring => f.write_str("keyring"),
+            RouterError::LoginGone => f.write_str("login gone"),
             RouterError::Ubus(c, d) => write!(f, "ubus {c} {}", d.clone().unwrap_or_default()),
             RouterError::AccessDenied => f.write_str("access denied"),
         }
@@ -410,7 +413,7 @@ impl Ubus {
     pub fn secrets(&self) -> Result<Secrets, RouterError> {
         let mut g = self.0.secrets.lock().unwrap_or_else(|e| e.into_inner());
         if g.is_none() {
-            *g = Some(routers::secrets(&self.0.router.id).map_err(|_| RouterError::Keyring)?);
+            *g = Some(routers::secrets(&self.0.router.id).map_err(|e| if matches!(e, crate::data::keys::KeyErr::Keyring) { RouterError::Keyring } else { RouterError::LoginGone })?);
         }
         Ok(g.clone().unwrap_or_default())
     }

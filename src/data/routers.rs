@@ -468,34 +468,53 @@ fn reseal(seal: bool) -> anyhow::Result<()> {
     if lock::enabled() && !lock::is_open() && has_sealed(&f) {
         return Err(Locked.into());
     }
-    let ids: Vec<String> = f.secrets.keys().cloned().collect();
-    let mut changed = false;
-    for id in ids {
-        let st = f.secrets[&id].clone();
-        if sealed_as(&st, seal) {
-            continue;
-        }
-        // A secret the keyring can't open now is never rewritten (it would be lost): stop here.
-        let plain = Secrets {
-            password: dec(&st.password).map_err(|_| anyhow::anyhow!("{}", t("Couldn't open the keyring to keep your router logins safe.")))?,
-            session: dec(&st.session).map_err(|_| anyhow::anyhow!("{}", t("Couldn't open the keyring to keep your router logins safe.")))?,
-            session_issued_at: st.session_at,
-            session_timeout: st.session_timeout,
-        };
-        f.secrets.insert(id, encode_secrets(&plain, seal)?);
-        changed = true;
-    }
-    if changed {
+    if again(&mut f.secrets, |st| sealed_as(st, seal), dec, |s| encode_secrets(s, seal))? {
         write_file(&f)?;
     }
     crate::api::forget_clients();
     Ok(())
 }
 
+/// Every login of `all` that isn't `right` yet, read with `open` and made anew with `store`. True: something changed
+/// and is to be written. A login the keyring can't open now is never rewritten (it would be lost): an error, and
+/// nothing is to be written. One whose key is gone stays as it is and doesn't keep the others from being stored again.
+fn again(
+    all: &mut BTreeMap<String, StoredSecrets>,
+    right: impl Fn(&StoredSecrets) -> bool,
+    open: impl Fn(&str) -> Result<String, KeyErr>,
+    store: impl Fn(&Secrets) -> anyhow::Result<StoredSecrets>,
+) -> anyhow::Result<bool> {
+    let mut changed = false;
+    for st in all.values_mut().filter(|st| !right(st)) {
+        let (password, session) = match (open(&st.password), open(&st.session)) {
+            (Ok(p), Ok(s)) => (p, s),
+            (Err(KeyErr::Keyring), _) | (_, Err(KeyErr::Keyring)) => return Err(crate::ui::util::Message(t("Couldn't open the keyring to keep your router logins safe.").into()).into()),
+            _ => continue,
+        };
+        *st = store(&Secrets { password, session, session_issued_at: st.session_at, session_timeout: st.session_timeout })?;
+        changed = true;
+    }
+    Ok(changed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::address::{normalize, origin};
-    use super::{Router, still_the_login};
+    use super::{KeyErr, Router, StoredSecrets, again, still_the_login};
+
+    #[test]
+    fn a_lost_login_is_skipped_and_a_silent_keyring_stops() {
+        let login = |p: &str| StoredSecrets { password: p.into(), session: String::new(), session_at: 1, session_timeout: 2 };
+        let logins = || [("a", login("lost")), ("b", login("good")), ("c", login("new good"))].map(|(k, v)| (k.to_string(), v)).into();
+        let right = |st: &StoredSecrets| st.password.starts_with("new");
+        let store = |s: &super::Secrets| Ok(login(&format!("new {}", s.password)));
+        let mut all = logins();
+        assert!(again(&mut all, right, |e| if e == "lost" { Err(KeyErr::None) } else { Ok(e.into()) }, store).unwrap());
+        assert_eq!(all.values().map(|s| s.password.as_str()).collect::<Vec<_>>(), ["lost", "new good", "new good"]);
+        assert!(!again(&mut all, right, |_| Err(KeyErr::None), store).unwrap(), "nothing to write");
+        // Not even when another login could be read.
+        assert!(again(&mut logins(), right, |e| if e == "good" { Err(KeyErr::Keyring) } else { Ok(e.into()) }, store).is_err());
+    }
 
     #[test]
     fn a_late_sign_in_doesnt_replace_a_changed_router() {
