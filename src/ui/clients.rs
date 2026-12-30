@@ -170,10 +170,10 @@ fn render_list(win: &Window, data: &Rc<RefCell<Option<Vec<NetClient>>>>, list_bo
     clear(list_box);
     clear(notes_card);
     if let Some(r) = session::active() {
-        if notes::is_unreadable(&r.id) {
+        if let Some(why) = notes::shut(&r.id) {
             let w = win.clone();
             let (d, lb, ch, nc) = (data.clone(), list_box.clone(), chips_holder.clone(), notes_card.clone());
-            notes_card.append(&notes_unreadable_card(win, &r.id, Rc::new(move || render_list(&w, &d, &lb, &ch, &nc))));
+            notes_card.append(&notes_unreadable_card(win, &r.id, why, Rc::new(move || render_list(&w, &d, &lb, &ch, &nc))));
         }
     }
     let Some(all) = data.borrow().clone() else { return };
@@ -267,8 +267,10 @@ fn client_row(win: &Window, c: &NetClient) -> adw::ActionRow {
     r
 }
 
-/// The card shown while the saved nicknames and notes can't be opened (NotesUnreadableCard).
-fn notes_unreadable_card(win: &Window, router_id: &str, changed: Rc<dyn Fn()>) -> gtk::Box {
+/// The card shown while the saved nicknames and notes can't be opened (NotesUnreadableCard). While the keyring only
+/// doesn't answer nothing is known about them: then there is no "Start empty".
+fn notes_unreadable_card(win: &Window, router_id: &str, why: notes::Shut, changed: Rc<dyn Fn()>) -> gtk::Box {
+    let silent = why == notes::Shut::Silent;
     let c = parts::card();
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let i = gtk::Image::from_icon_name("system-lock-screen-symbolic");
@@ -276,8 +278,15 @@ fn notes_unreadable_card(win: &Window, router_id: &str, changed: Rc<dyn Fn()>) -
     i.set_valign(gtk::Align::Start);
     row.append(&i);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    col.append(&gtk::Label::builder().label(t("Can’t open your nicknames and notes")).xalign(0.0).wrap(true).css_classes(["heading"]).build());
-    col.append(&widgets::text(t("The nicknames and notes you saved for this router’s devices are encrypted on this phone, and the key to open them isn’t available or the file is damaged. They are kept as they are and nothing is overwritten; until they open, devices show without nicknames and new notes can’t be saved."), &["dim-label"]));
+    col.append(&gtk::Label::builder().label(if silent { t("Waiting for the keyring") } else { t("Can’t open your nicknames and notes") }).xalign(0.0).wrap(true).css_classes(["heading"]).build());
+    col.append(&widgets::text(
+        if silent {
+            t("This phone's keyring isn't answering, and it keeps the key to your nicknames and notes. Nothing is lost: WrtCtrl goes on by itself when the keyring answers.")
+        } else {
+            t("The nicknames and notes you saved for this router’s devices are encrypted on this phone, and the key to open them isn’t available or the file is damaged. They are kept as they are and nothing is overwritten; until they open, devices show without nicknames and new notes can’t be saved.")
+        },
+        &["dim-label"],
+    ));
     row.append(&col);
     c.append(&row);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -310,6 +319,7 @@ fn notes_unreadable_card(win: &Window, router_id: &str, changed: Rc<dyn Fn()>) -
         });
     }
     buttons.append(&retry);
+    empty.set_visible(!silent);
     buttons.append(&empty);
     c.append(&buttons);
     c
@@ -394,8 +404,8 @@ pub fn open_client(win: &Window, mac: &str) {
                 move |b, d: ClientData| {
                     clear(&notes_card);
                     if let Some(r) = session::active() {
-                        if notes::is_unreadable(&r.id) {
-                            notes_card.append(&notes_unreadable_card(&win, &r.id, Rc::new(|| {})));
+                        if let Some(why) = notes::shut(&r.id) {
+                            notes_card.append(&notes_unreadable_card(&win, &r.id, why, Rc::new(|| {})));
                         }
                     }
                     let had_nlbw = optional.borrow().contains(&OptionalPackage::Nlbwmon);

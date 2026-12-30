@@ -37,6 +37,7 @@
 "Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
 "tile|Memory": "RAM",
 "tile|Storage": "Speicher",
+"This phone's keyring isn't answering, and it keeps the key to your nicknames and notes. Nothing is lost: WrtCtrl goes on by itself when the keyring answers.": "Der Schlüsselbund dieses Telefons antwortet nicht, und er verwahrt den Schlüssel zu deinen Spitznamen und Notizen. Nichts ist verloren: WrtCtrl macht von selbst weiter, sobald der Schlüsselbund antwortet.",
 "Waiting for the keyring": "Warten auf den Schlüsselbund",
 "It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and WrtCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und WrtCtrl macht von selbst weiter, sobald er antwortet.",
 "They couldn’t be set aside, so nothing changed. Is this phone’s storage full?": "Sie konnten nicht beiseitegelegt werden, es hat sich also nichts geändert. Ist der Speicher dieses Telefons voll?",

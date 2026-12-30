@@ -37,6 +37,7 @@
 "Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez.",
 "tile|Memory": "Mémoire",
 "tile|Storage": "Stockage",
+"This phone's keyring isn't answering, and it keeps the key to your nicknames and notes. Nothing is lost: WrtCtrl goes on by itself when the keyring answers.": "Le trousseau de clés de ce téléphone ne répond pas, or il garde la clé de vos surnoms et notes. Rien n'est perdu : WrtCtrl reprend dès que le trousseau répond.",
 "Waiting for the keyring": "En attente du trousseau",
 "It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and WrtCtrl goes on by itself as soon as it answers.": "Impossible de savoir si le verrouillage de l'appli est activé, car son fichier n'a pas pu être lu. Le trousseau de ce téléphone le sait, et WrtCtrl continue tout seul dès qu'il répond.",
 "They couldn’t be set aside, so nothing changed. Is this phone’s storage full?": "Ils n'ont pas pu être mis de côté, donc rien n'a changé. Le stockage de ce téléphone est-il plein ?",
