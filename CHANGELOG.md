@@ -4,6 +4,10 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.34 (2026-12-31)
+
+**Fixed:** **The settings page shows what was read from a file.** After "Import settings" it went on showing the choices from before until you left it; now it shows the new ones at once and stays where you were. After a window to save a file, the app could now and then close by itself; that is fixed. Tested on a PC with the phone's system and made-up data: settings saved to a file, every choice changed and the file read back, with the page compared before and after and after a restart; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.33 with a PIN, a wrong and the right PIN. Not tried: a real server.
+
 ## v1.0.33 (2026-12-31)
 
 **Fixed:** **The panel with the Wi-Fi QR code can be used with the phone on its side.** It was higher than the screen there, and its last part stood below the edge with no way to it. Now its content scrolls; with the phone upright it looks as before. The fingerprint of a router's certificate stands in groups of four pairs, so that a line never ends inside one and it is easier to compare, and "5 GHz" is written that way also where the rest is in capitals. In very large text a message at the bottom no longer breaks a word where the whole word has room. After turning the phone back upright the window no longer stays wider than the screen because of a large number. Tested on a PC with the phone's system and a made-up router: all pages at 360 pixels wide in German and French, in normal and larger text, and the panel and the fingerprint also on its side and in very large text. On a Fairphone 6: the panel in English and German, and the update from 1.0.32 with a PIN, a wrong and the right one, and the lock when the app is covered. Not tried: a real router.
