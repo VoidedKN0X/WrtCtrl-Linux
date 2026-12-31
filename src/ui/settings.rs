@@ -287,6 +287,8 @@ fn run_import(win: &Window, b: &backup::SettingsBackup, add: &[backup::BackupRou
             crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
             crate::notify::apply();
             session::changed();
+            // The page behind still shows the choices from before.
+            win.nav().visible_page().map(|p| p.emit_by_name::<()>("showing", &[]));
             win.toast(&if n > 0 { f("Settings imported. Routers added: {a0}. Enter each one’s password under Routers.", &[("a0", &n)]) } else { t("Settings imported").into() });
         }
         Err(_) => win.toast(t("Couldn’t import the settings")),
