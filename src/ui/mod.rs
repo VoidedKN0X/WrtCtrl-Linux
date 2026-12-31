@@ -17,6 +17,7 @@ pub mod inview;
 pub mod room;
 mod title_slot;
 pub mod lock;
+pub mod panel;
 pub mod unreadable;
 pub mod network;
 pub mod network_more;

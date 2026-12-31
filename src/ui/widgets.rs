@@ -162,9 +162,14 @@ pub fn column() -> gtk::Box {
     b
 }
 
+/// Capitals, but units keep their own writing: "RADIO0 · 5 GHz".
+fn caps(text: &str) -> String {
+    text.to_uppercase().replace("GHZ", "GHz")
+}
+
 /// Upper-case section label in the muted colour (CtrlSectionLabel: the system font, 11, medium).
 pub fn label(text: &str) -> gtk::Label {
-    gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
+    gtk::Label::builder().label(caps(text)).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
 }
 
 /// The same where it has the whole width: it goes on in a second line in large text ("PRÜFUNGEN IM HINTERGRU…").

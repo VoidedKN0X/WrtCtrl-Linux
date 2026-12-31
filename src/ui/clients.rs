@@ -263,10 +263,11 @@ fn client_row(win: &Window, c: &NetClient) -> adw::ActionRow {
     }
     let status = match &c.link {
         Link::Wifi { band, signal, .. } => format!("{}\n{signal}\u{a0}dBm", fmt::band(band).replace(' ', "\u{a0}")),
-        Link::Wired => t("Wired").into(),
-        Link::Offline => t("Offline").into(),
+        Link::Wired => t("Wired").to_uppercase(),
+        Link::Offline => t("Offline").to_uppercase(),
     };
-    r.add_suffix(&gtk::Label::builder().label(status.to_uppercase()).wrap(true).justify(gtk::Justification::Right).xalign(1.0).css_classes(["status-text", if c.online() { "accent-text" } else { "muted" }]).build());
+    // (Only the words in capitals: units keep their own writing, "5 GHz", "dBm".)
+    r.add_suffix(&gtk::Label::builder().label(status).wrap(true).justify(gtk::Justification::Right).xalign(1.0).css_classes(["status-text", if c.online() { "accent-text" } else { "muted" }]).build());
     let (w, mac) = (win.clone(), c.mac.clone());
     r.connect_activated(move |_| open_client(&w, &mac));
     r

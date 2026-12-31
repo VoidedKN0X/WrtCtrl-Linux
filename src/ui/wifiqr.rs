@@ -109,6 +109,7 @@ pub fn show(win: &Window, iface: &WifiIface, key: &str, hidden: bool) {
     }
     tv.set_content(Some(&b));
     d.set_child(Some(&tv));
+    crate::ui::panel::scrolls(&d, win.widget());
     d.present(Some(win.widget()));
 }
 

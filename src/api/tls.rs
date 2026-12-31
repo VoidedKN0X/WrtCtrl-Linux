@@ -39,9 +39,9 @@ pub fn sha256(cert: &[u8]) -> String {
     hex::encode(sha2::Sha256::digest(cert))
 }
 
-/// "ab12cd…" → "AB:12:CD:…" for showing to people.
+/// "ab12cd…" → "AB:12:CD:34 56:…" for showing to people: in groups of four, so that a line never ends inside one.
 pub fn pretty(hex: &str) -> String {
-    hex.to_uppercase().as_bytes().chunks(2).map(|c| String::from_utf8_lossy(c).to_string()).collect::<Vec<_>>().join(":")
+    hex.to_uppercase().as_bytes().chunks(8).map(|g| g.chunks(2).map(String::from_utf8_lossy).collect::<Vec<_>>().join(":")).collect::<Vec<_>>().join(" ")
 }
 
 #[derive(Debug)]
