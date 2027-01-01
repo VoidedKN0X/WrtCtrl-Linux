@@ -87,6 +87,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.39" date="2027-01-01">
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.39</url>
+    </release>
     <release version="1.0.38" date="2027-01-01">
       <description>
         <p>The QR code of an old WEP network. A router keeps up to four WEP keys and says which one is in use. WrtCtrl put that number in the code instead of the key, so a phone couldn't join. Now the code has the key itself.</p>
