@@ -4,6 +4,14 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.38 (2027-01-01)
+
+**Fixed:** **The QR code of an old WEP network.** A router keeps up to four WEP keys and says which one is in use. WrtCtrl put that number in the code instead of the key, so a phone couldn't join. Now the code has the key itself.
+
+- A network that can't have a code, such as WPA Enterprise, now says why instead of showing nothing.
+
+Tested on a PC in the phone's system against a stand-in that follows OpenWrt 24.10's own Wi-Fi scripts, not with a real router or a real old WEP device. The codes were read back from the screen and had the right password.
+
 ## v1.0.37 (2027-01-01)
 
 **Fixed:** **Changing the name of a Wi-Fi network.** The name of a network where everybody signs in with a login of their own (WPA Enterprise), or of one with a ready-made key of 64 characters, couldn't be changed: the app insisted on a password of 8 to 63 characters. Now the password is only checked and sent when you change it. The password field is only there where the network has one password for everybody, so not with WPA Enterprise or WEP. For WPA2 a key of 64 hexadecimal digits can be entered as well.
