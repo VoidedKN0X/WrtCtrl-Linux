@@ -4,6 +4,12 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.36 (2027-01-01)
+
+**Fixed:** **The ntfy connection can't fill the memory any more.** A server that keeps sending without ever ending a line made the app keep everything. Now it's thrown away past 1 MB.
+
+Tested on a PC with the phone's system: the app's own tests and all pages in German with large text. On a Fairphone 6: the update from 1.0.35 with a PIN, a wrong and the right PIN, and locking again. Not tried: an ntfy server that sends such a line.
+
 ## v1.0.35 (2027-01-01)
 
 **Fixed:** **In read-only mode the app says so.** A change you tried there was answered with a text about your login having no rights for it. Now it says that read-only mode is on.

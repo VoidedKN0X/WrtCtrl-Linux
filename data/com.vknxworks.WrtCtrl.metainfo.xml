@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.36" date="2027-01-01">
+      <description>
+        <p>The ntfy connection can't fill the memory any more. A server that keeps sending without ever ending a line made the app keep everything. Now it's thrown away past 1 MB.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.36</url>
+    </release>
     <release version="1.0.35" date="2027-01-01">
       <description>
         <p>In read-only mode the app says so. A change you tried there was answered with a text about your login having no rights for it. Now it says that read-only mode is on.</p>
