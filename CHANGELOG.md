@@ -4,6 +4,14 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.37 (2027-01-01)
+
+**Fixed:** **Changing the name of a Wi-Fi network.** The name of a network where everybody signs in with a login of their own (WPA Enterprise), or of one with a ready-made key of 64 characters, couldn't be changed: the app insisted on a password of 8 to 63 characters. Now the password is only checked and sent when you change it. The password field is only there where the network has one password for everybody, so not with WPA Enterprise or WEP. For WPA2 a key of 64 hexadecimal digits can be entered as well.
+
+- Long messages are no longer cut off in a narrow window or with very large text, also the one with "Undo".
+
+Tested on a PC in the phone's system against a stand-in that follows OpenWrt 24.10's own Wi-Fi script, not on a real router.
+
 ## v1.0.36 (2027-01-01)
 
 **Fixed:** **The ntfy connection can't fill the memory any more.** A server that keeps sending without ever ending a line made the app keep everything. Now it's thrown away past 1 MB.

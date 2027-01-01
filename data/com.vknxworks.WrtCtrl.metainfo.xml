@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.37" date="2027-01-01">
+      <description>
+        <p>Changing the name of a Wi-Fi network. The name of a network where everybody signs in with a login of their own (WPA Enterprise), or of one with a ready-made key of 64 characters, couldn't be changed: the app insisted on a password of 8 to 63 characters. Now the password is only checked and sent when you change it. The password field is only there where the network has one password for everybody, so not with WPA Enterprise or WEP. For WPA2 a key of 64 hexadecimal digits can be entered as well.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/WrtCtrl-Linux/releases/tag/v1.0.37</url>
+    </release>
     <release version="1.0.36" date="2027-01-01">
       <description>
         <p>The ntfy connection can't fill the memory any more. A server that keeps sending without ever ending a line made the app keep everything. Now it's thrown away past 1 MB.</p>
