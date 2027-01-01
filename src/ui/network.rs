@@ -43,6 +43,9 @@ pub fn encryption_label(enc: &str) -> String {
 }
 
 fn not_allowed() -> &'static str {
+    if crate::data::session::read_only() {
+        return t("Read-only mode is on for this router, so changes are off. Turn it off on the You page.");
+    }
     t("This login isn’t allowed to change this (see the README for the permissions).")
 }
 
@@ -99,7 +102,7 @@ fn show_tab(win: &Window, b: &gtk::Box, d: TabData) {
         let on = guests.iter().any(|g| !g.disabled);
         let g = Group::new(Some(t("Guest Wi-Fi"))).with_footer(t("Switches every guest network (on an interface called guest, or with guest in its name). Applied with rollback."));
         let names = guests.iter().map(|g| if g.ssid.is_empty() { g.section.clone() } else { g.ssid.clone() }).collect::<Vec<_>>().join(", ");
-        let sub = if can_wifi { names } else { format!("{names}\n{}", not_allowed()) };
+        let sub = if can_wifi { names } else { format!("{names}\n{}", if session::read_only() { t("Read-only mode is on") } else { not_allowed() }) };
         let r = change_switch(t("Guest Wi-Fi"), &sub, on, can_wifi, move |want| switch_guest(&guests, want));
         r.add_prefix(&gtk::Image::from_icon_name("network-wireless-hotspot-symbolic"));
         g.add(&r);

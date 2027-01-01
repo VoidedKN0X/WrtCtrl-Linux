@@ -389,6 +389,7 @@
 "Read the system log": "Lire le journal système",
 "Read them from a file": "Les lire depuis un fichier",
 "Read-only mode": "Mode lecture seule",
+"Read-only mode is on": "Le mode lecture seule est activé",
 "Read-only mode is on for this router, so changes are off. Turn it off on the You page.": "Le mode lecture seule est activé pour ce routeur : les modifications sont désactivées. Désactivez-le sur la page Vous.",
 "Reads your routers; never changes anything": "Lit vos routeurs ; ne modifie jamais rien",
 "Reboot": "Redémarrer",

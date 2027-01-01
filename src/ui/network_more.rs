@@ -22,6 +22,9 @@ use crate::ui::widgets::{self, Group};
 use crate::ui::window::Window;
 
 fn not_allowed() -> &'static str {
+    if crate::data::session::read_only() {
+        return t("Read-only mode is on for this router, so changes are off. Turn it off on the You page.");
+    }
     t("This login isn’t allowed to change this (see the README for the permissions).")
 }
 

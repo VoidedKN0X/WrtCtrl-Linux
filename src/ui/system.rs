@@ -22,6 +22,9 @@ use crate::ui::widgets::{self, Group, BOTTOM_CLEARANCE};
 use crate::ui::window::Window;
 
 fn not_allowed() -> &'static str {
+    if crate::data::session::read_only() {
+        return t("Read-only mode is on for this router, so changes are off. Turn it off on the You page.");
+    }
     t("This login isn’t allowed to change this (see the README for the permissions).")
 }
 
@@ -162,7 +165,7 @@ fn render(win: &Window, rest: &gtk::Box, optional: &Rc<RefCell<Option<Vec<Option
     // Backup
     let can_backup = acl.can_backup();
     let g = Group::new(Some(t("Backup"))).with_footer(t("The same archive as LuCI’s Backup › Generate archive. It holds your settings, including passwords and keys: keep it somewhere safe."));
-    let r = widgets::row(t("Download config backup"), Some(if can_backup { t("Save it to a file you choose") } else { not_allowed() }), Some("document-save-symbolic"));
+    let r = widgets::row(t("Download config backup"), Some(if can_backup { t("Save it to a file you choose") } else { t("This login isn’t allowed to change this (see the README for the permissions).") }), Some("document-save-symbolic"));
     if can_backup {
         r.set_activatable(true);
         let w = win.clone();
@@ -199,7 +202,7 @@ fn render(win: &Window, rest: &gtk::Box, optional: &Rc<RefCell<Option<Vec<Option
     // Reboot
     let can_reboot = writable && acl.can_call("system", "reboot");
     let g = Group::new(None);
-    let r = widgets::row(t("Reboot"), Some(if can_reboot { t("Asks for the router’s hostname") } else { not_allowed() }), Some("system-reboot-symbolic"));
+    let r = widgets::row(t("Reboot"), Some(if can_reboot { t("Asks for the router’s hostname") } else if !writable { t("Read-only mode is on") } else { not_allowed() }), Some("system-reboot-symbolic"));
     if can_reboot {
         r.add_css_class("critical-title");
         r.set_activatable(true);

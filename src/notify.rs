@@ -534,49 +534,57 @@ fn start_push(server: String, topic: String) {
 fn subscribe(url: String) -> async_channel::Receiver<PushEvent> {
     let (tx, rx) = async_channel::unbounded::<PushEvent>();
     tokio::spawn(async move {
-        let client = reqwest::Client::builder()
-            .use_preconfigured_tls(crate::api::tls::client_config(None))
-            .user_agent(crate::api::USER_AGENT)
-            .connect_timeout(std::time::Duration::from_secs(15))
-            // ntfy sends a keepalive every 45 s.
-            .read_timeout(std::time::Duration::from_secs(120))
-            .build();
-        let Ok(client) = client else { return };
-        let mut pause = 5u64;
-        loop {
-            if let Ok(r) = client.get(&url).send().await {
-                if r.status().is_success() {
-                    pause = 5;
-                    let mut body = r.bytes_stream();
-                    let mut buf = Vec::new();
-                    while let Some(Ok(chunk)) = body.next().await {
-                        buf.extend_from_slice(&chunk);
-                        while let Some(i) = buf.iter().position(|b| *b == b'\n') {
-                            let line: Vec<u8> = buf.drain(..=i).collect();
-                            let Ok(v) = serde_json::from_slice::<Value>(&line) else { continue };
-                            let out = match v.s("event").as_deref() {
-                                Some("open") => Some(PushEvent::Open),
-                                // What the message says is ignored: it's only a wake-up call.
-                                Some("message") => Some(PushEvent::Message),
-                                _ => None,
-                            };
-                            if let Some(o) = out {
-                                if tx.send(o).await.is_err() {
-                                    return;
-                                }
+        tokio::select! {
+            _ = listen(&url, &tx) => {}
+            // (Turned off or another address: the connection goes at once, not with the next message.)
+            _ = tx.closed() => {}
+        }
+    });
+    rx
+}
+
+async fn listen(url: &str, tx: &async_channel::Sender<PushEvent>) {
+    let client = reqwest::Client::builder()
+        .use_preconfigured_tls(crate::api::tls::client_config(None))
+        .user_agent(crate::api::USER_AGENT)
+        .connect_timeout(std::time::Duration::from_secs(15))
+        // ntfy sends a keepalive every 45 s.
+        .read_timeout(std::time::Duration::from_secs(120))
+        .build();
+    let Ok(client) = client else { return };
+    let mut pause = 5u64;
+    loop {
+        if let Ok(r) = client.get(url).send().await {
+            if r.status().is_success() {
+                pause = 5;
+                let mut body = r.bytes_stream();
+                let mut buf = Vec::new();
+                while let Some(Ok(chunk)) = body.next().await {
+                    buf.extend_from_slice(&chunk);
+                    while let Some(i) = buf.iter().position(|b| *b == b'\n') {
+                        let line: Vec<u8> = buf.drain(..=i).collect();
+                        let Ok(v) = serde_json::from_slice::<Value>(&line) else { continue };
+                        let out = match v.s("event").as_deref() {
+                            Some("open") => Some(PushEvent::Open),
+                            // What the message says is ignored: it's only a wake-up call.
+                            Some("message") => Some(PushEvent::Message),
+                            _ => None,
+                        };
+                        if let Some(o) = out {
+                            if tx.send(o).await.is_err() {
+                                return;
                             }
                         }
                     }
                 }
             }
-            if tx.send(PushEvent::Down).await.is_err() {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_secs(pause)).await;
-            pause = (pause * 2).min(300);
         }
-    });
-    rx
+        if tx.send(PushEvent::Down).await.is_err() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(pause)).await;
+        pause = (pause * 2).min(300);
+    }
 }
 
 /// Applies the notification settings: periodic checks, the ntfy subscription, staying alive with the
@@ -710,5 +718,24 @@ mod tests {
         let r = check(RouterError::LoginGone, CheckState::default());
         assert_eq!(r.post.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Attic"]);
         assert!(check(RouterError::LoginGone, r.state).post.is_empty());
+    }
+
+    #[test]
+    fn the_connection_goes_when_push_is_turned_off() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/topic", l.local_addr().unwrap());
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let rx = rt.block_on(async { subscribe(url) });
+        let (mut c, _) = l.accept().unwrap();
+        c.set_read_timeout(Some(std::time::Duration::from_secs(60))).unwrap();
+        let mut b = [0u8; 4096];
+        assert!(c.read(&mut b).unwrap() > 0);
+        c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n{\"event\":\"open\"}\n{\"event\":\"message\",\"message\":\"x\"}\n").unwrap();
+        assert!(matches!(rx.recv_blocking(), Ok(PushEvent::Open)));
+        assert!(matches!(rx.recv_blocking(), Ok(PushEvent::Message)));
+        drop(rx);
+        // (Closed, not still open after a minute.)
+        assert!(matches!(c.read(&mut b), Ok(0) | Err(_)) && c.peek(&mut b).is_ok_and(|n| n == 0));
     }
 }
