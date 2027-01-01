@@ -316,10 +316,22 @@ pub fn open_wifi(win: &Window) {
     win.push(&page);
 }
 
+/// Whether the network has one password for everybody, told apart as OpenWrt's netifd-wireless.sh does ("wpa-psk2" too).
+/// With Enterprise the same field is an old place for the RADIUS server's secret, with WEP the number of the key in use.
+fn one_password(encryption: &str) -> bool {
+    encryption.starts_with("sae") || (encryption.contains("psk") && !encryption.starts_with("wpa3"))
+}
+
+/// What a router takes as a new Wi-Fi password (OpenWrt's hostapd.sh): 8 to 63 characters, or a ready-made key of 64 hex
+/// digits; WPA3 can't work with such a key. (The password a network has is never checked.)
+fn key_fits(k: &str, encryption: &str) -> bool {
+    (k.chars().count() >= 8 && k.len() <= 63) || (k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()) && !encryption.starts_with("sae") && !encryption.starts_with("psk3"))
+}
+
 /// Changes a network's name and password, with a strong warning: every device on it (maybe this
 /// phone) drops off and has to join again.
 fn wifi_edit(win: &Window, iface: &WifiIface, current_key: &str) {
-    let open = iface.encryption.is_empty() || iface.encryption == "none" || iface.encryption.starts_with("owe");
+    let one = one_password(&iface.encryption);
     let ssid = widgets::entry_row(t("Network name (SSID)"), &iface.ssid);
     let key = adw::PasswordEntryRow::builder().title(t("Password")).text(current_key).build();
     crate::ui::hint::fits(&key);
@@ -329,16 +341,16 @@ fn wifi_edit(win: &Window, iface: &WifiIface, current_key: &str) {
     let key_list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     key_list.append(&key);
     let key_hint = widgets::text(t("8 to 63 characters"), &["caption", "dim-label"]);
-    if !open {
+    if one {
         extra.append(&key_list);
         extra.append(&key_hint);
     }
-    let (s2, k2, orig_ssid, orig_key) = (ssid.clone(), key.clone(), iface.ssid.clone(), current_key.to_string());
+    let (s2, k2, orig_ssid, orig_key, enc) = (ssid.clone(), key.clone(), iface.ssid.clone(), current_key.to_string(), iface.encryption.clone());
     let valid = move || {
         let s = s2.text().to_string();
         let k = k2.text().to_string();
         let ssid_ok = (1..=32).contains(&s.len());
-        let key_ok = open || (8..=63).contains(&k.chars().count());
+        let key_ok = !one || k == orig_key || key_fits(&k, &enc);
         widgets::mark(&s2, !ssid_ok);
         if key_ok { k2.remove_css_class("error") } else { k2.add_css_class("error") }
         ssid_ok && key_ok && (s != orig_ssid || k != orig_key)
@@ -347,7 +359,7 @@ fn wifi_edit(win: &Window, iface: &WifiIface, current_key: &str) {
         let (s3, k3, iface, ck) = (ssid.clone(), key.clone(), iface.clone(), current_key.to_string());
         move || {
             let (s, k, iface) = (s3.text().to_string(), k3.text().to_string(), iface.clone());
-            let new_key = if open || k == ck { None } else { Some(k) };
+            let new_key = if !one || k == ck { None } else { Some(k) };
             change(f("Change Wi-Fi network {a0}", &[("a0", &s)]), move |c| async move {
                 let section = c.wifi_now(&iface).await?;
                 let mut v: UciValues = vec![];
@@ -731,5 +743,24 @@ fn restart(win: &Window, name: &str) {
         parts::typed_confirm(win, &title, &body, name, t("Restart interface"), vec![], move |_| go());
     } else {
         widgets::confirm(win, &title, Some(&f("{a0} goes down and comes back up. Devices using it lose their connection for a moment.", &[("a0", &name)])), t("Restart interface"), true, go);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{key_fits, one_password};
+
+    #[test]
+    fn password_field() {
+        assert!(["psk", "psk2", "psk2+ccmp", "psk-mixed", "psk3", "psk3-mixed", "sae", "sae-mixed", "wpa-psk2"].iter().all(|e| one_password(e)));
+        assert!(!["", "none", "owe", "wep", "wep-open", "wep-shared", "wpa", "wpa2", "wpa3", "wpa3-mixed", "wpa3-192", "8021x", "dpp"].iter().any(|e| one_password(e)));
+    }
+
+    #[test]
+    fn wifi_passwords() {
+        let fits = |k: &str| key_fits(k, "psk2");
+        assert!(!fits("") && !fits("1234567") && fits("12345678"));
+        assert!(fits(&"x".repeat(63)) && !fits(&"x".repeat(64)) && !fits(&"ü".repeat(32)));
+        assert!(fits(&"0aF3".repeat(16)) && !fits(&"a".repeat(65)) && !key_fits(&"0aF3".repeat(16), "sae") && !key_fits(&"0aF3".repeat(16), "psk3-mixed"));
     }
 }

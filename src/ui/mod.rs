@@ -3,6 +3,7 @@
 pub mod frametest;
 pub mod aside;
 pub mod stays;
+pub mod toast_button;
 pub mod touchtext;
 pub mod blurbar;
 pub mod fit;

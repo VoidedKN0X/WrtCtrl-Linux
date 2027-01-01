@@ -134,49 +134,30 @@ impl Window {
     pub fn toast(&self, t: &str) {
         // A long text wraps instead of being cut off at the edge of the message.
         let toast = adw::Toast::new("");
-        // Fewer characters a line when the text is large, or the message is measured wider than the
-        // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (32.0 / crate::ui::widgets::text_scale()) as i32;
+        // No more characters a line than there is room for beside the close button, in a narrow window or with
+        // large text, or the message is measured too low for its lines and the first and last line are cut off.
+        let label = gtk::Label::builder().label(t).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build();
+        let m = label.pango_context().metrics(None, None);
+        let letter = m.approximate_char_width().max(m.approximate_digit_width()).max(1) as f64 / gtk::pango::SCALE as f64;
+        let width = match self.0.win.width() {
+            0 => 360,
+            w => w,
+        };
+        let fit = |room: i32| (room as f64 / letter) as i32;
+        let chars = fit(width - 136).clamp(8, 30);
         // (But as many as its longest word has, up to 19: a word stays whole where there is room.)
-        let chars = t.split_whitespace().map(|w| w.chars().count() as i32).max().unwrap_or(0).min(19).max(chars);
-        let label = gtk::Label::builder().label(t).wrap(t.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+        let chars = t.split_whitespace().map(|w| w.chars().count() as i32).max().unwrap_or(0).min(19).min(fit(width - 96)).max(chars);
+        label.set_wrap(t.chars().count() as i32 > chars);
+        label.set_max_width_chars(chars);
         toast.set_custom_title(Some(&label));
-        toast.set_timeout(4);
+        toast.set_timeout(if t.chars().count() > 90 { 8 } else { 4 });
         self.show_toast(toast);
     }
     /// A toast with an Undo button (a snackbar with an action); `on_undo` runs when it's tapped.
     pub fn toast_undo(&self, text: &str, on_undo: impl Fn() + 'static) {
         let toast = adw::Toast::new("");
-        // Wraps like the plain one: a device's name can be long.
-        let large = crate::ui::widgets::text_scale();
-        let undo = crate::i18n::t("Undo");
-        let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build();
         toast.set_timeout(8);
-        if undo.chars().count() as f64 * large <= 15.0 {
-            // In large text the button grows too, so the text gives up room twice.
-            label.set_max_width_chars((24.0 / (large * large)).max(9.0) as i32);
-            toast.set_custom_title(Some(&label));
-            toast.set_button_label(Some(undo));
-            toast.connect_button_clicked(move |_| on_undo());
-        } else {
-            // No room for the button beside the text ("Ongedaan maken" in large text): under it.
-            label.set_max_width_chars((26.0 / large) as i32);
-            let b = gtk::Button::builder().label(undo).css_classes(["raised"]).halign(gtk::Align::Start).build();
-            let me = toast.downgrade();
-            b.connect_clicked(move |_| {
-                on_undo();
-                if let Some(t) = me.upgrade() {
-                    t.dismiss();
-                }
-            });
-            let col = gtk::Box::new(gtk::Orientation::Vertical, 8);
-            col.set_margin_top(10);
-            col.set_margin_bottom(10);
-            col.set_margin_start(10);
-            col.append(&label);
-            col.append(&b);
-            toast.set_custom_title(Some(&col));
-        }
+        crate::ui::toast_button::set(&toast, text, crate::i18n::t("Undo"), on_undo);
         self.show_toast(toast);
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
