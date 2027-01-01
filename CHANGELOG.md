@@ -4,6 +4,16 @@ What changed in each release of WrtCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.WrtCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.35 (2027-01-01)
+
+**Fixed:** **In read-only mode the app says so.** A change you tried there was answered with a text about your login having no rights for it. Now it says that read-only mode is on.
+
+- When you turn push off or change its address, the connection to your ntfy server closes at once; it stayed open until the next message.
+- Long German words break where a syllable ends.
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+Tested on a PC with the phone's system and a made-up router: changes refused in read-only mode on the network, system, port forward and Wi-Fi pages; all pages in German with large text; a missing and a damaged lock file. The ntfy connection only in an automatic test. On a Fairphone 6: the update from 1.0.34 with a PIN, a wrong and the right PIN, and locking again. Not tried: a real router.
+
 ## v1.0.34 (2026-12-31)
 
 **Fixed:** **The settings page shows what was read from a file.** After "Import settings" it went on showing the choices from before until you left it; now it shows the new ones at once and stays where you were. After a window to save a file, the app could now and then close by itself; that is fixed. Tested on a PC with the phone's system and made-up data: settings saved to a file, every choice changed and the file read back, with the page compared before and after and after a restart; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.33 with a PIN, a wrong and the right PIN. Not tried: a real server.
