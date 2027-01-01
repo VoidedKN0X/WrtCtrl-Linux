@@ -291,13 +291,18 @@ pub fn open_wifi(win: &Window) {
                         change(what, move |c| async move { c.wifi_enable(&[iface], on).await });
                     }));
                     // A code a visitor's phone scans to join: for a network that is on, in access-point
-                    // mode, and that a code can describe (wifiqr.rs).
+                    // mode; where a code can't describe it (wifiqr.rs), why there is none.
                     {
                         let sec = sections.iter().find(|s| s.name == i.section);
-                        let (key, hidden) = (sec.map(|s| s.opt("key")).unwrap_or_default(), sec.is_some_and(|s| s.opt("hidden") == "1"));
-                        if !i.disabled && (i.mode.is_empty() || i.mode == "ap") && crate::ui::wifiqr::payload(&i.ssid, &key, &i.encryption, hidden).is_some() {
-                            let (w2, iface) = (w.clone(), i.clone());
-                            g.add(&widgets::nav_row(&f("QR code to join {a0}", &[("a0", &i.ssid)]), Some(if i.is_guest() { t("For guests: scan it with a phone’s camera") } else { t("Scan it with a phone’s camera") }), Some("wrtctrl-qr-symbolic"), move || crate::ui::wifiqr::show(&w2, &iface, &key, hidden)));
+                        let (key, hidden) = (sec.map(|s| crate::ui::wifiqr::password(&i.encryption, |o| s.opt(o))).unwrap_or_default(), sec.is_some_and(|s| s.opt("hidden") == "1"));
+                        if !i.disabled && (i.mode.is_empty() || i.mode == "ap") && !i.ssid.is_empty() {
+                            let title = f("QR code to join {a0}", &[("a0", &i.ssid)]);
+                            if let Some(why) = crate::ui::wifiqr::no_code(&key, &i.encryption) {
+                                g.add(&widgets::row(&title, Some(why), Some("wrtctrl-qr-symbolic")));
+                            } else {
+                                let (w2, iface) = (w.clone(), i.clone());
+                                g.add(&widgets::nav_row(&title, Some(if i.is_guest() { t("For guests: scan it with a phone’s camera") } else { t("Scan it with a phone’s camera") }), Some("wrtctrl-qr-symbolic"), move || crate::ui::wifiqr::show(&w2, &iface, &key, hidden)));
+                            }
                         }
                     }
                     if can_edit {
@@ -318,7 +323,7 @@ pub fn open_wifi(win: &Window) {
 
 /// Whether the network has one password for everybody, told apart as OpenWrt's netifd-wireless.sh does ("wpa-psk2" too).
 /// With Enterprise the same field is an old place for the RADIUS server's secret, with WEP the number of the key in use.
-fn one_password(encryption: &str) -> bool {
+pub fn one_password(encryption: &str) -> bool {
     encryption.starts_with("sae") || (encryption.contains("psk") && !encryption.starts_with("wpa3"))
 }
 

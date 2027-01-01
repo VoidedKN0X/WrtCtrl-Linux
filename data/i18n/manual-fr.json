@@ -51,5 +51,7 @@
 "Routers: one may be missing (add it again), and the others are read-only now, until you turn that off.": "Routeurs : l'un peut manquer (ajoutez-le à nouveau), et les autres sont maintenant en lecture seule, jusqu'à ce que vous le désactiviez.",
 "This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
  "Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
-"{a0} refused the sign-in": "{a0} a refusé la connexion"
+"{a0} refused the sign-in": "{a0} a refusé la connexion",
+"No code: this network has no single password for everybody.": "Pas de code : ce réseau n’a pas un mot de passe unique pour tous.",
+"No code: the router doesn’t give the password.": "Pas de code : le routeur ne donne pas le mot de passe."
 }

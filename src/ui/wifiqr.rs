@@ -23,26 +23,53 @@ fn escape(s: &str) -> String {
     out
 }
 
-/// What the code says for a network with OpenWrt's `encryption` value: WPA for every WPA-Personal
-/// kind (also WPA2/WPA3 mixed), SAE for WPA3 only, WEP, or no password for open networks and OWE.
-/// None: a network a code can't describe (WPA-Enterprise, or a protected one whose password the
-/// router didn't give).
+/// The password a visitor needs, from the network's own options (`opt`). With WEP "key" can be the number of the key in
+/// use, 1 to 4 (1 when it is missing), and the key is then in key1 to key4; "s:" in front of one isn't part of it
+/// (OpenWrt: hostapd_append_wep_key in hostapd.sh, prepare_key_wep in netifd-wireless.sh).
+pub fn password(encryption: &str, opt: impl Fn(&str) -> String) -> String {
+    let key = opt("key");
+    if kind(encryption) != Some("WEP") {
+        return key;
+    }
+    let key = match key.as_str() {
+        "" => opt("key1"),
+        "1" | "2" | "3" | "4" => opt(&format!("key{key}")),
+        _ => key,
+    };
+    key.strip_prefix("s:").map(str::to_string).unwrap_or(key)
+}
+
+/// The code's word for OpenWrt's `encryption` value: WPA for every WPA-Personal kind (also WPA2/WPA3 mixed), SAE for
+/// WPA3 only, WEP, or no password for open networks and OWE. None: everybody has a login of their own (Enterprise), or
+/// another way in that a code has no word for.
+fn kind(encryption: &str) -> Option<&'static str> {
+    let e = encryption.to_lowercase();
+    if e.is_empty() || e == "none" || e.starts_with("owe") {
+        Some("nopass")
+    } else if crate::ui::network::one_password(&e) {
+        Some(if (e.starts_with("sae") || e.starts_with("psk3")) && !e.contains("mixed") { "SAE" } else { "WPA" })
+    } else if e.contains("wep") {
+        Some("WEP")
+    } else {
+        None
+    }
+}
+
+/// Why there is no code for a network; None: there is one. `key`: from [password].
+pub fn no_code(key: &str, encryption: &str) -> Option<&'static str> {
+    match kind(encryption) {
+        None => Some(t("No code: this network has no single password for everybody.")),
+        Some("nopass") => None,
+        Some(_) => key.is_empty().then(|| t("No code: the router doesn’t give the password.")),
+    }
+}
+
+/// What the code says. None: a network without a name, or one [no_code] says why of.
 pub fn payload(ssid: &str, key: &str, encryption: &str, hidden: bool) -> Option<String> {
     if ssid.is_empty() {
         return None;
     }
-    let e = encryption.to_lowercase();
-    let kind = if e.is_empty() || e == "none" || e.starts_with("owe") {
-        "nopass"
-    } else if e.starts_with("wpa") || e.contains("eap") {
-        return None;
-    } else if e.starts_with("wep") {
-        "WEP"
-    } else if e.starts_with("sae") && !e.contains("mixed") {
-        "SAE"
-    } else {
-        "WPA"
-    };
+    let kind = kind(encryption)?;
     if kind != "nopass" && key.is_empty() {
         return None;
     }
@@ -81,7 +108,7 @@ fn texture(text: &str) -> Option<gdk::Texture> {
     Some(gdk::MemoryTexture::new(side as i32, side as i32, gdk::MemoryFormat::R8g8b8a8, &glib::Bytes::from_owned(px), side * 4).upcast())
 }
 
-/// The sheet with the code for `iface`. `key`: its password as the router gave it.
+/// The sheet with the code for `iface`. `key`: its password, from [password].
 pub fn show(win: &Window, iface: &WifiIface, key: &str, hidden: bool) {
     let Some(tex) = payload(&iface.ssid, key, &iface.encryption, hidden).and_then(|p| texture(&p)) else {
         win.toast(t("This network can’t be put in a code."));
@@ -125,6 +152,34 @@ mod tests {
         assert_eq!(payload("Guests", "", "none", false).as_deref(), Some("WIFI:T:nopass;S:Guests;;"));
         assert_eq!(payload("Guests", "", "owe", true).as_deref(), Some("WIFI:T:nopass;S:Guests;H:true;;"));
         assert_eq!(payload("Old", "abcde", "wep-open", false).as_deref(), Some("WIFI:T:WEP;S:Old;P:abcde;;"));
+        assert_eq!(payload("Home", "pw123456", "wpa-psk2/ccmp", false).as_deref(), Some("WIFI:T:WPA;S:Home;P:pw123456;;"));
+        assert_eq!(payload("Home", "pw123456", "psk3", false).as_deref(), Some("WIFI:T:SAE;S:Home;P:pw123456;;"));
+        assert_eq!(payload("Home", "pw123456", "psk3-mixed", false).as_deref(), Some("WIFI:T:WPA;S:Home;P:pw123456;;"));
+    }
+
+    #[test]
+    fn a_wep_key_comes_from_its_slot() {
+        let of = |o: &'static [(&str, &str)], enc: &str| password(enc, |k| o.iter().find(|x| x.0 == k).map(|x| x.1.to_string()).unwrap_or_default());
+        let slots = [("key", "2"), ("key1", "first"), ("key2", "s:other"), ("key4", "0123456789")];
+        let slots: &'static [_] = Box::leak(Box::new(slots));
+        assert_eq!(of(slots, "wep-open"), "other");
+        assert_eq!(of(&[("key", "4"), ("key4", "0123456789")], "wep-shared"), "0123456789");
+        assert_eq!(of(&[("key1", "first")], "wep"), "first");
+        // The key itself, also when it begins with a digit.
+        assert_eq!(of(&[("key", "1abcd"), ("key1", "first")], "wep"), "1abcd");
+        // An empty slot: no code, and not one with the slot's number.
+        assert_eq!(of(&[("key", "3"), ("key1", "first")], "wep-open"), "");
+        assert!(no_code("", "wep-open").is_some() && payload("Old", "", "wep-open", false).is_none());
+        // Only WEP has slots.
+        assert_eq!(of(&[("key", "s:secret1"), ("key1", "first")], "psk2"), "s:secret1");
+    }
+
+    #[test]
+    fn why_there_is_no_code() {
+        assert!(["none", "", "owe"].iter().all(|e| no_code("", e).is_none()));
+        assert!(["psk2", "sae-mixed", "wep"].iter().all(|e| no_code("", e).is_some() && no_code("pw123456", e).is_none()));
+        // (With these "key" is something else: the secret of the RADIUS server.)
+        assert!(["wpa", "wpa2+ccmp", "wpa3", "wpa3-mixed", "wpa3-192", "8021x", "dpp"].iter().all(|e| no_code("secret", e).is_some() && payload("Office", "secret", e, false).is_none()));
     }
 
     #[test]
