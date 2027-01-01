@@ -278,6 +278,8 @@ pub fn client(router: &Router) -> Ubus {
 
 pub fn http_client(pin: &str) -> reqwest::Client {
     reqwest::Client::builder()
+        // (No Referer: after a redirect it would give the full address here to the other server.)
+        .referer(false)
         .use_preconfigured_tls(tls::client_config(if pin.is_empty() { None } else { Some(pin.to_string()) }))
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(10))
