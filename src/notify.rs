@@ -561,6 +561,9 @@ async fn listen(url: &str, tx: &async_channel::Sender<PushEvent>) {
                 let mut buf = Vec::new();
                 while let Some(Ok(chunk)) = body.next().await {
                     buf.extend_from_slice(&chunk);
+                    if buf.len() > 1024 * 1024 {
+                        buf.clear();
+                    }
                     while let Some(i) = buf.iter().position(|b| *b == b'\n') {
                         let line: Vec<u8> = buf.drain(..=i).collect();
                         let Ok(v) = serde_json::from_slice::<Value>(&line) else { continue };
